@@ -1,4 +1,9 @@
 <script lang="ts">
+  import { Button } from "$lib/components/ui/button";
+  import { Toggle } from "$lib/components/ui/toggle";
+  import { Input } from "$lib/components/ui/input";
+  import * as Card from "$lib/components/ui/card";
+  import * as Table from "$lib/components/ui/table";
   import { api, type Customer, type LedgerEntry, type Sale } from "../lib/api";
   import CustomerDialog from "../lib/components/CustomerDialog.svelte";
   import Icon from "../lib/components/Icon.svelte";
@@ -68,76 +73,76 @@
   <section class="flex min-w-0 flex-1 flex-col gap-4 p-5">
     <header class="flex items-center gap-3">
       <h1 class="text-2xl font-semibold">ค้างจ่าย</h1>
-      <button class="chip ml-2" aria-pressed={owingOnly} onclick={() => (owingOnly = !owingOnly)}>เฉพาะที่ค้าง</button>
-      <input class="field ml-auto w-56" bind:value={search} placeholder="ค้นหาชื่อ เบอร์" aria-label="ค้นหาชื่อ เบอร์" />
-      <button class="btn btn-primary" onclick={() => (editing = "new")}><Icon name="plus" />เพิ่มรายชื่อ</button>
+      <Toggle variant="outline" class="ml-2" bind:pressed={() => owingOnly, () => (owingOnly = !owingOnly)}>เฉพาะที่ค้าง</Toggle>
+      <Input class="ml-auto w-56" bind:value={search} placeholder="ค้นหาชื่อ เบอร์" aria-label="ค้นหาชื่อ เบอร์" />
+      <Button onclick={() => (editing = "new")}><Icon name="plus" />เพิ่มรายชื่อ</Button>
     </header>
-    <p class="text-muted">
-      ค้างอยู่ <b class="text-ink">{shop.owingCount}</b> คน รวม <b class="text-ink">{baht(owed)}</b> บาท
+    <p class="text-muted-foreground">
+      ค้างอยู่ <b class="text-foreground">{shop.owingCount}</b> คน รวม <b class="text-foreground">{baht(owed)}</b> บาท
     </p>
-    <div class="panel min-h-0 flex-1 overflow-auto">
+    <Card.Root class="gap-0 p-0 min-h-0 flex-1 overflow-auto">
       {#if shown.length === 0}
-        <div class="mt-24 px-6 text-center text-muted">
+        <div class="mt-24 px-6 text-center text-muted-foreground">
           {#if shop.customers.length === 0}
-            <p class="text-lg font-semibold text-ink">ยังไม่มีใครเซ็นไว้</p>
+            <p class="text-lg font-semibold text-foreground">ยังไม่มีใครเซ็นไว้</p>
             <p class="mt-1">ที่หน้าขาย กด "เซ็นไว้" แล้วเลือกชื่อ บิลจะมาอยู่ที่นี่</p>
           {:else}
             <p>ไม่มีรายชื่อที่ตรงกัน</p>
           {/if}
         </div>
       {:else}
-        <table class="table">
-          <thead><tr><th>ชื่อ</th><th>เบอร์โทร</th><th>เซ็นล่าสุด</th><th class="num">ยอดค้าง</th></tr></thead>
-          <tbody>
+        <Table.Root>
+          <Table.Header><Table.Row><Table.Head>ชื่อ</Table.Head><Table.Head>เบอร์โทร</Table.Head><Table.Head>เซ็นล่าสุด</Table.Head><Table.Head class="text-right whitespace-nowrap">ยอดค้าง</Table.Head></Table.Row></Table.Header>
+          <Table.Body>
             {#each shown as customer (customer.id)}
-              <tr
-                class={["cursor-pointer", customer.id === selectedId ? "bg-accent-soft" : "hover:bg-sunken"]}
+              <Table.Row
+                class={["cursor-pointer", customer.id === selectedId ? "bg-accent" : "hover:bg-muted"]}
                 onclick={() => (selectedId = customer.id)}
               >
-                <td><button class="text-left text-lg font-semibold">{customer.name}</button></td>
-                <td class="text-muted">{customer.phone}</td>
-                <td class="whitespace-nowrap text-muted">{customer.last_sale_at ? date(customer.last_sale_at) : ""}</td>
-                <td class={["num text-lg font-bold", customer.balance > 0 ? "text-danger" : "text-muted"]}>
+                <Table.Cell><button class="text-left text-lg font-semibold">{customer.name}</button></Table.Cell>
+                <Table.Cell class="text-muted-foreground">{customer.phone}</Table.Cell>
+                <Table.Cell class="whitespace-nowrap text-muted-foreground">{customer.last_sale_at ? date(customer.last_sale_at) : ""}</Table.Cell>
+                <Table.Cell class={["text-right whitespace-nowrap text-lg font-bold", customer.balance > 0 ? "text-destructive" : "text-muted-foreground"]}>
                   {baht(customer.balance)}
-                </td>
-              </tr>
+                </Table.Cell>
+              </Table.Row>
             {/each}
-          </tbody>
-        </table>
+          </Table.Body>
+        </Table.Root>
       {/if}
-    </div>
+    </Card.Root>
   </section>
 
-  <aside class="flex w-[24rem] shrink-0 flex-col border-l border-line bg-panel" aria-label="รายละเอียดคนที่ค้าง">
+  <aside class="flex w-[24rem] shrink-0 flex-col border-l border-border bg-card" aria-label="รายละเอียดคนที่ค้าง">
     {#if selected}
-      <div class="border-b border-line p-5">
+      <div class="border-b border-border p-5">
         <div class="flex items-start gap-2">
           <h2 class="mr-auto text-xl font-semibold wrap-anywhere">{selected.name}</h2>
-          <button class="btn-icon" onclick={() => (editing = selected)} aria-label="แก้รายชื่อ" title="แก้รายชื่อ">
+          <Button variant="ghost" size="icon" onclick={() => (editing = selected)} aria-label="แก้รายชื่อ" title="แก้รายชื่อ">
             <Icon name="edit" />
-          </button>
+          </Button>
         </div>
-        <p class="mt-2 text-muted">{selected.balance < 0 ? "ร้านต้องคืนลูกค้า" : "ยังไม่จ่าย"} (บาท)</p>
-        <p class={["text-5xl leading-tight font-bold", selected.balance > 0 && "text-danger"]}>
+        <p class="mt-2 text-muted-foreground">{selected.balance < 0 ? "ร้านต้องคืนลูกค้า" : "ยังไม่จ่าย"} (บาท)</p>
+        <p class={["text-5xl leading-tight font-bold", selected.balance > 0 && "text-destructive"]}>
           {baht(Math.abs(selected.balance))}
         </p>
-        <button
-          class="btn btn-primary mt-4 min-h-14 w-full text-lg"
+        <Button size="lg"
+          class="mt-4 w-full"
           disabled={selected.balance <= 0}
-          onclick={() => (repaying = true)}>รับเงิน</button
+          onclick={() => (repaying = true)}>รับเงิน</Button
         >
       </div>
-      <ul class="min-h-0 flex-1 divide-y divide-line overflow-y-auto">
+      <ul class="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
         {#each entries as entry (`${entry.kind}${entry.id}`)}
           <li class="flex items-center gap-3 px-5 py-3">
             {#if entry.kind === "sale"}
               <button class="min-w-0 flex-1 text-left" title="ดูว่าซื้ออะไร" onclick={() => view(entry)}>
                 <span class="block font-medium underline decoration-dotted underline-offset-4">บิล {entry.receipt_no}</span>
-                <span class="block text-sm text-muted">{dateTime(entry.created_at)}</span>
+                <span class="block text-sm text-muted-foreground">{dateTime(entry.created_at)}</span>
               </button>
               <span class="text-right">
                 <span class="block font-semibold">{baht(entry.amount)}</span>
-                <span class={["block text-sm", entry.due ? "text-danger" : "text-muted"]}>
+                <span class={["block text-sm", entry.due ? "text-destructive" : "text-muted-foreground"]}>
                   {entry.due === 0
                     ? "จ่ายแล้ว"
                     : entry.due === entry.amount
@@ -148,20 +153,20 @@
             {:else}
               <span class="min-w-0 flex-1">
                 <span class="block font-medium">จ่าย{entry.method === "cash" ? "เงินสด" : "พร้อมเพย์"}</span>
-                <span class="block text-sm text-muted">{dateTime(entry.created_at)}</span>
+                <span class="block text-sm text-muted-foreground">{dateTime(entry.created_at)}</span>
               </span>
               <span class="font-semibold">−{baht(entry.amount)}</span>
-              <button class="btn-icon -mr-2" onclick={() => (undoing = entry)} aria-label="ยกเลิกการรับเงิน" title="ยกเลิกการรับเงิน">
+              <Button variant="ghost" size="icon" class="-mr-2" onclick={() => (undoing = entry)} aria-label="ยกเลิกการรับเงิน" title="ยกเลิกการรับเงิน">
                 <Icon name="close" size={18} />
-              </button>
+              </Button>
             {/if}
           </li>
         {:else}
-          <li class="px-5 py-10 text-center text-muted">ยังไม่มีบิลที่เซ็นไว้</li>
+          <li class="px-5 py-10 text-center text-muted-foreground">ยังไม่มีบิลที่เซ็นไว้</li>
         {/each}
       </ul>
     {:else}
-      <p class="m-auto px-6 text-center text-muted">เลือกชื่อเพื่อดูบิลที่ค้าง และรับเงิน</p>
+      <p class="m-auto px-6 text-center text-muted-foreground">เลือกชื่อเพื่อดูบิลที่ค้าง และรับเงิน</p>
     {/if}
   </aside>
 </div>
@@ -176,16 +181,16 @@
 {#if repaying && selected}<RepayDialog customer={selected} onclose={() => (repaying = false)} />{/if}
 {#if viewing && shop.settings}
   <Modal title="บิล {viewing.receipt_no}" width="25rem" onclose={() => (viewing = null)}>
-    <div class="flex justify-center rounded-lg bg-bg p-4"><Receipt sale={viewing} settings={shop.settings} /></div>
-    <button class="btn mt-4 w-full" onclick={() => (shop.printing = viewing)}><Icon name="print" />พิมพ์</button>
+    <div class="flex justify-center rounded-lg bg-background p-4"><Receipt sale={viewing} settings={shop.settings} /></div>
+    <Button variant="outline" class="mt-4 w-full" onclick={() => (shop.printing = viewing)}><Icon name="print" />พิมพ์</Button>
   </Modal>
 {/if}
 {#if undoing}
   <Modal title="ยกเลิกการรับเงิน" width="25rem" onclose={() => (undoing = null)}>
     <p>เงิน {baht(undoing.amount)} บาทที่รับไว้เมื่อ {dateTime(undoing.created_at)} จะกลับไปเป็นยอดค้าง</p>
     <div class="mt-6 grid grid-cols-2 gap-3">
-      <button class="btn" onclick={() => (undoing = null)}>เก็บไว้</button>
-      <button class="btn btn-danger" onclick={undo}>ยกเลิกรายการนี้</button>
+      <Button variant="outline" onclick={() => (undoing = null)}>เก็บไว้</Button>
+      <Button variant="destructive" onclick={undo}>ยกเลิกรายการนี้</Button>
     </div>
   </Modal>
 {/if}

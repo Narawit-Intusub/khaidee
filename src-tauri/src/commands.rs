@@ -1,6 +1,6 @@
 //! ชั้นบาง ๆ ที่หน้าจอเรียกใช้ ตรรกะทั้งหมดอยู่ใน `pos-core`
 
-use crate::AppState;
+use crate::{AppState, Home, demo};
 use chrono::{Local, NaiveDateTime};
 use pos_core::credit::{Customer, LedgerEntry};
 use pos_core::products::{Product, ProductInput};
@@ -13,6 +13,8 @@ use serde::Serialize;
 use std::path::Path;
 use std::sync::{MutexGuard, PoisonError};
 use tauri::State;
+
+const DEMO_DIR: &str = "demo-shop";
 
 type Answer<T> = Result<T, String>;
 
@@ -197,15 +199,18 @@ pub struct DataInfo {
     backup_dir: String,
     /// วันที่ของชุดสำรองอัตโนมัติล่าสุด
     last_backup: Option<String>,
+    /// กำลังเปิดร้านตัวอย่างอยู่
+    demo: bool,
 }
 
 #[tauri::command]
-pub fn data_info(state: State<AppState>) -> DataInfo {
+pub fn data_info(state: State<AppState>, home: State<Home>) -> DataInfo {
     let store = store(&state);
     DataInfo {
         data_dir: store.data_dir().display().to_string(),
         backup_dir: store.backup_dir().display().to_string(),
         last_backup: store.last_backup(),
+        demo: store.data_dir() != home.0,
     }
 }
 
@@ -218,4 +223,26 @@ pub fn backup_to(state: State<AppState>, path: String) -> Answer<()> {
 pub fn restore_from(state: State<AppState>, path: String) -> Answer<String> {
     answer(store(&state).restore_from(Path::new(&path), now()))
         .map(|safety| safety.display().to_string())
+}
+
+/// เปลี่ยนไปใช้ร้านตัวอย่างที่สร้างใหม่ ข้อมูลร้านจริงอยู่ที่เดิม เปิดโปรแกรมครั้งหน้าจะเป็นร้านจริงเสมอ
+#[tauri::command(async)]
+pub fn start_demo(state: State<AppState>, home: State<Home>) -> Answer<()> {
+    let mut store = store(&state);
+    if store.data_dir() == home.0 {
+        let settings = answer(store.settings())?;
+        *store = answer(demo::create(&home.0.join(DEMO_DIR), &settings))?;
+    }
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn leave_demo(state: State<AppState>, home: State<Home>) -> Answer<()> {
+    let mut store = store(&state);
+    if store.data_dir() != home.0 {
+        *store = answer(Store::open(&home.0))?;
+        // ลบไม่ได้ก็ไม่เป็นไร ครั้งหน้าที่เปิดร้านตัวอย่างจะสร้างทับ
+        let _ = std::fs::remove_dir_all(home.0.join(DEMO_DIR));
+    }
+    Ok(())
 }

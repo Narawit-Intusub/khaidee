@@ -1,4 +1,10 @@
 <script lang="ts">
+  import { Button } from "$lib/components/ui/button";
+  import { Input } from "$lib/components/ui/input";
+  import { Kbd } from "$lib/components/ui/kbd";
+  import { Toggle } from "$lib/components/ui/toggle";
+  import * as Card from "$lib/components/ui/card";
+  import * as Table from "$lib/components/ui/table";
   import { tick } from "svelte";
   import { api, type Product } from "../lib/api";
   import { beepBad, beepOk } from "../lib/beep";
@@ -16,6 +22,8 @@
   const SHOWN = 60;
   /** ราคาของไม่มีบาร์โค้ดที่ขายบ่อย เช่น น้ำแข็ง (บาท) */
   const OPEN_PRICES = [5, 10, 15, 20, 25];
+  /** ปุ่มบนกล่องยอดเงินสีดำ */
+  const ON_BLACK = "border-white/35 bg-white/10 px-2.5 font-semibold hover:bg-white/25 text-white max-[1100px]:px-1.5";
   /** สีประจำแบงก์ ช่วยให้กดถูกโดยไม่ต้องอ่าน */
   const NOTES = [
     { baht: 20, color: "#2f7d3b" },
@@ -47,7 +55,7 @@
   let choosing = $state(false);
   let discounting = $state.raw<{ key: string; of: number; current: number } | null>(null);
   let qr = $state.raw<{ total: number; print: boolean } | null>(null);
-  let entryBox: HTMLInputElement;
+  let entryBox = $state<HTMLInputElement>(null!);
   let money: HTMLElement;
 
   // พิมพ์ "3*" แล้วยิง = เข้าบิล 3 ชิ้นในครั้งเดียว
@@ -173,7 +181,7 @@
   }
 
   function hotkey(event: KeyboardEvent) {
-    if (document.querySelector("dialog[open]") || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (document.querySelector('[role="dialog"]') || event.ctrlKey || event.altKey || event.metaKey) return;
     const focused = document.activeElement;
     const typing = focused instanceof HTMLInputElement && (focused !== entryBox || entry !== "");
     if (event.key === "F2") {
@@ -266,60 +274,51 @@
 <svelte:window onkeydown={hotkey} />
 
 {#snippet choice(label: string, on: boolean, pick: () => void, disabled = false, title = "")}
-  <button
-    class={[
-      "min-h-10 px-3 font-semibold disabled:opacity-45",
-      on ? "bg-accent text-on-accent" : "bg-panel text-ink not-disabled:hover:bg-accent-soft",
-    ]}
-    aria-pressed={on}
-    {disabled}
-    {title}
-    onclick={pick}>{label}</button
-  >
+  <Toggle size="sm" class="font-semibold" bind:pressed={() => on, pick} {disabled} {title}>{label}</Toggle>
 {/snippet}
 
 <div class="flex h-full flex-col gap-2.5 p-2.5">
   <div class="flex gap-2" role="toolbar" aria-label="คำสั่งขาย">
-    <button class="tool" disabled={!till.lines.length || saving} onclick={() => save(false)}>
-      <span class="text-accent"><Icon name="save" /></span>บันทึกการขาย <kbd class="text-sm font-normal text-muted">F4</kbd>
-    </button>
-    <button class="tool" disabled={!till.lines.length || saving} onclick={() => save(true)}>
-      <span class="text-accent"><Icon name="print" /></span>บันทึกและพิมพ์ <kbd class="text-sm font-normal text-muted">F1</kbd>
-    </button>
-    <button class="tool" disabled={till.selected === null} onclick={removeSelected}>
-      <span class="text-danger"><Icon name="trash" /></span>ลบสินค้า <kbd class="text-sm font-normal text-muted">Del</kbd>
-    </button>
-    <button class="tool" onclick={() => (shop.screen = "bills")}>
-      <span class="text-danger"><Icon name="back" /></span>คืนสินค้า <kbd class="text-sm font-normal text-muted">F5</kbd>
-    </button>
+    <Button variant="outline" class="tool" disabled={!till.lines.length || saving} onclick={() => save(false)}>
+      <span class="text-primary"><Icon name="save" /></span>บันทึกการขาย <Kbd>F4</Kbd>
+    </Button>
+    <Button variant="outline" class="tool" disabled={!till.lines.length || saving} onclick={() => save(true)}>
+      <span class="text-primary"><Icon name="print" /></span>บันทึกและพิมพ์ <Kbd>F1</Kbd>
+    </Button>
+    <Button variant="outline" class="tool" disabled={till.selected === null} onclick={removeSelected}>
+      <span class="text-destructive"><Icon name="trash" /></span>ลบสินค้า <Kbd>Del</Kbd>
+    </Button>
+    <Button variant="outline" class="tool" onclick={() => (shop.screen = "bills")}>
+      <span class="text-destructive"><Icon name="back" /></span>คืนสินค้า <Kbd>F5</Kbd>
+    </Button>
     <p
-      class="ml-auto flex min-w-0 flex-1 items-center justify-center rounded-lg bg-bar px-3 text-lg font-semibold whitespace-nowrap text-white max-[1100px]:text-base"
+      class="ml-auto flex min-w-0 flex-1 items-center justify-center rounded-md bg-bar px-3 text-lg font-semibold whitespace-nowrap text-white max-[1100px]:text-base"
     >
       ทั้งหมด ({till.lines.length}) รายการ
     </p>
   </div>
 
-  <div class="relative flex items-center gap-3 rounded-xl border border-line bg-panel p-2 pl-4">
+  <div class="relative flex items-center gap-3 rounded-xl border bg-card p-2 pl-4 shadow-xs">
     <label for="entry" class="flex items-center gap-2.5 text-xl font-bold whitespace-nowrap max-[1100px]:text-lg">
-      <span class="text-accent"><Icon name="barcode" size={28} /></span>รหัสสินค้า (บาร์โค้ด)
+      <span class="text-primary"><Icon name="barcode" size={28} /></span>รหัสสินค้า (บาร์โค้ด)
     </label>
-    <input
+    <Input
       id="entry"
-      bind:this={entryBox}
+      bind:ref={entryBox}
       bind:value={entry}
       onkeydown={entryKey}
       onblur={() => (browsing = false)}
-      class="field min-h-12 min-w-0 flex-1 bg-sunken text-xl font-semibold"
+      class="h-12 min-w-0 flex-1 bg-muted text-xl font-semibold"
       placeholder="ยิงบาร์โค้ด หรือพิมพ์ชื่อ"
       autocomplete="off"
     />
-    <button class="btn min-h-12" onpointerdown={(e) => e.preventDefault()} onclick={browse}>
-      <Icon name="search" />ค้นหาสินค้า <kbd class="text-sm font-normal text-muted">F2</kbd>
-    </button>
+    <Button variant="outline" class="h-12" onpointerdown={(e) => e.preventDefault()} onclick={browse}>
+      <Icon name="search" />ค้นหาสินค้า <Kbd>F2</Kbd>
+    </Button>
     {#if listed}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <ul
-        class="panel absolute inset-x-0 top-full z-20 mt-1 max-h-[55vh] overflow-y-auto py-1 shadow-xl"
+        class="absolute inset-x-0 top-full z-20 mt-1 max-h-[55vh] overflow-y-auto rounded-md border bg-popover p-1 shadow-md"
         onpointerdown={(e) => e.preventDefault()}
       >
         {#each matches as { product, pack }, index (`${product.id}${pack}`)}
@@ -327,8 +326,8 @@
             <button
               tabindex="-1"
               class={[
-                "flex min-h-11 w-full items-center gap-4 px-5 text-left text-lg",
-                index === picked ? "bg-accent text-on-accent" : "hover:bg-accent-soft",
+                "flex min-h-11 w-full items-center gap-4 rounded-sm px-4 text-left text-lg",
+                index === picked ? "bg-primary text-primary-foreground" : "hover:bg-accent",
               ]}
               onclick={() => put(product, pack)}
             >
@@ -341,7 +340,7 @@
             </button>
           </li>
         {:else}
-          <li class="px-5 py-3 text-muted">
+          <li class="px-5 py-3 text-muted-foreground">
             {text === "" ? "ยังไม่มีสินค้า เพิ่มได้ที่เมนูสินค้า" : `ไม่พบสินค้าที่ตรงกับ "${text}"`}
           </li>
         {/each}
@@ -350,18 +349,18 @@
   </div>
 
   {#if problem}
-    <div class="flex items-center gap-3 rounded-xl bg-danger-soft py-1.5 pr-2 pl-5 text-lg text-danger" role="alert">
+    <div class="flex items-center gap-3 rounded-xl bg-destructive/10 py-1.5 pr-2 pl-5 text-lg text-destructive" role="alert">
       <Icon name="warning" />
       <span class="mr-auto font-medium">{problem.text}</span>
       {#if problem.barcode}
-        <button class="btn" onclick={() => (adding = problem?.barcode ?? null)}><Icon name="plus" />เพิ่มสินค้านี้</button>
+        <Button variant="outline" onclick={() => (adding = problem?.barcode ?? null)}><Icon name="plus" />เพิ่มสินค้านี้</Button>
       {/if}
-      <button class="btn-icon" onclick={() => (problem = null)} aria-label="ปิดข้อความ"><Icon name="close" /></button>
+      <Button variant="ghost" size="icon" onclick={() => (problem = null)} aria-label="ปิดข้อความ"><Icon name="close" /></Button>
     </div>
   {/if}
 
   <section bind:this={money} class="grid grid-cols-[1.15fr_1fr] gap-2.5" aria-label="ยอดเงิน">
-    <div class="flex flex-col overflow-hidden rounded-xl border border-line bg-panel">
+    <div class="flex flex-col overflow-hidden rounded-xl border bg-card shadow-xs">
       <div class="flex items-center justify-between bg-due px-4 py-1.5 text-white">
         <span class="font-semibold">รวมเป็นเงิน (บาท)</span>
         <output class="text-3xl font-bold" aria-label="รวมเป็นเงิน">{baht(subtotal)}</output>
@@ -384,13 +383,13 @@
               />
             {/key}
           </div>
-          <div class="flex overflow-hidden rounded-lg border border-line" role="group" aria-label="หน่วยส่วนลด">
+          <div class="flex gap-1 rounded-lg bg-muted p-1" role="group" aria-label="หน่วยส่วนลด">
             {@render choice("บาท", till.discountUnit === "baht", () => setUnit("baht"))}
             {@render choice("%", till.discountUnit === "percent", () => setUnit("percent"))}
           </div>
         {/if}
       </div>
-      <div class="flex flex-1 flex-col justify-between gap-2 bg-net px-4 pt-2 pb-2.5 text-white">
+      <div class="flex flex-1 flex-col justify-between gap-2 bg-total px-4 pt-2 pb-2.5 text-white">
         <div class="flex items-center justify-between gap-3">
         <div>
           <div class="text-lg font-semibold">สรุปยอดเงิน (บาท)</div>
@@ -408,21 +407,21 @@
         <div class="flex items-center gap-1.5" role="group" aria-label="ของไม่มีบาร์โค้ด">
           <span class="mr-auto text-sm leading-tight font-semibold whitespace-nowrap text-white/85">ของไม่มี<br />บาร์โค้ด</span>
           {#each OPEN_PRICES as price (price)}
-            <button class="open-price" aria-label="เพิ่มของราคา {price} บาท" onclick={() => putOpen(price * 100)}
-              >{price} บาท</button
+            <Button size="sm" class={ON_BLACK} aria-label="เพิ่มของราคา {price} บาท" onclick={() => putOpen(price * 100)}
+              >{price} บาท</Button
             >
           {/each}
-          <button class="open-price" onclick={() => (pricing = true)}>ราคาอื่น</button>
+          <Button size="sm" class={ON_BLACK} onclick={() => (pricing = true)}>ราคาอื่น</Button>
         </div>
       </div>
     </div>
 
-    <div class="flex flex-col overflow-hidden rounded-xl border border-line bg-panel">
+    <div class="flex flex-col overflow-hidden rounded-xl border bg-card shadow-xs">
       <div class="flex items-center gap-2 px-3 pt-2">
-        <label for="received" class={["mr-auto font-semibold whitespace-nowrap", method === "credit" && "text-danger"]}>
+        <label for="received" class={["mr-auto font-semibold whitespace-nowrap", method === "credit" && "text-destructive"]}>
           {method === "credit" ? "ยังไม่จ่าย" : "รับเงินมา (บาท)"}
         </label>
-        <div class="flex overflow-hidden rounded-lg border border-line" role="group" aria-label="วิธีจ่าย">
+        <div class="flex gap-1 rounded-lg bg-muted p-1" role="group" aria-label="วิธีจ่าย">
           {@render choice("เงินสด", method === "cash", () => {
             till.method = "cash";
             void tick().then(focusReceived);
@@ -448,22 +447,22 @@
       <div class="flex flex-col gap-2 px-3 py-2">
         {#if method === "credit"}
           <button
-            class="field flex min-h-[54px] items-center gap-3 text-left not-disabled:hover:border-accent"
+            class="flex min-h-[54px] w-full items-center gap-3 rounded-md border bg-card px-3 text-left shadow-xs not-disabled:hover:bg-accent"
             disabled={!!done}
             onclick={() => (choosing = true)}
           >
-            <span class="text-accent"><Icon name="debts" /></span>
+            <span class="text-primary"><Icon name="debts" /></span>
             {#if customer}
               <span class="min-w-0 flex-1 truncate text-2xl font-bold">{customer.name}</span>
-              {#if !done}<span class="text-sm whitespace-nowrap text-accent">เปลี่ยนคน</span>{/if}
+              {#if !done}<span class="text-sm whitespace-nowrap text-primary">เปลี่ยนคน</span>{/if}
             {:else}
-              <span class="text-lg font-semibold text-accent">เลือกว่าใครเซ็น</span>
+              <span class="text-lg font-semibold text-primary">เลือกว่าใครเซ็น</span>
             {/if}
           </button>
         {:else if done}
           <p class="flex min-h-[54px] items-center justify-end px-3 text-3xl font-bold">{baht(done.received)}</p>
         {:else if till.method === "promptpay"}
-          <p class="flex min-h-[54px] items-center justify-center text-muted">กดบันทึกการขายเพื่อแสดง QR</p>
+          <p class="flex min-h-[54px] items-center justify-center text-muted-foreground">กดบันทึกการขายเพื่อแสดง QR</p>
         {:else}
           {#key till.round}
             <NumberField
@@ -481,27 +480,27 @@
           {/key}
         {/if}
         <div class="grid grid-cols-6 gap-1.5">
-          <button
-            class="btn min-h-10 px-1"
+          <Button variant="outline"
+            class="h-10 px-1"
             disabled={!till.quote || till.method !== "cash"}
             onclick={() => {
               till.received = total;
               payProblem = "";
               focusReceived();
-            }}>พอดี</button
+            }}>พอดี</Button
           >
           {#each NOTES as note (note.baht)}
-            <button
-              class="min-h-10 rounded-lg font-bold text-white hover:brightness-110 disabled:opacity-40"
-              style:background={note.color}
+            <Button variant="outline"
+              class="h-10 border-transparent px-1 font-bold text-white hover:border-transparent hover:text-white hover:brightness-110"
+              style="background: {note.color}"
               disabled={!till.lines.length || till.method !== "cash"}
               aria-label="รับแบงก์ {note.baht}"
-              onclick={() => addNote(note.baht)}>{note.baht}</button
+              onclick={() => addNote(note.baht)}>{note.baht}</Button
             >
           {/each}
         </div>
       </div>
-      <div class="mt-auto flex min-h-16 items-center justify-between bg-net px-4 py-2 text-white">
+      <div class="mt-auto flex min-h-16 items-center justify-between bg-total px-4 py-2 text-white">
         {#if method === "credit"}
           <span class="text-lg font-semibold">{customer ? "ค้างรวม (บาท)" : "ยอดที่จะเซ็น (บาท)"}</span>
           <output class="text-5xl leading-none font-bold tracking-tight text-[#ffd27a] max-[1100px]:text-4xl" aria-label="ค้างรวม"
@@ -522,20 +521,20 @@
   </section>
 
   {#if till.error || payProblem}
-    <p class="rounded-lg bg-danger-soft px-4 py-2 text-lg font-medium text-danger" role="alert">
+    <p class="rounded-lg bg-destructive/10 px-4 py-2 text-lg font-medium text-destructive" role="alert">
       {till.error || payProblem}
     </p>
   {/if}
 
-  <div class="panel min-h-0 flex-1 overflow-y-auto">
-    <table class="table bill">
-      <thead>
-        <tr>
-          <th class="min-w-38">รหัสสินค้า</th><th class="w-full">ชื่อสินค้า</th><th class="num">ส่วนลด</th>
-          <th class="min-w-34 text-center!">จำนวน</th><th>หน่วย</th><th class="num">ราคาขาย</th><th class="num">รวมเป็นเงิน</th>
-        </tr>
-      </thead>
-      <tbody>
+  <Card.Root class="gap-0 p-0 min-h-0 flex-1 overflow-y-auto">
+    <Table.Root class="bill">
+      <Table.Header>
+        <Table.Row>
+          <Table.Head class="min-w-38">รหัสสินค้า</Table.Head><Table.Head class="w-full">ชื่อสินค้า</Table.Head><Table.Head class="text-right whitespace-nowrap">ส่วนลด</Table.Head>
+          <Table.Head class="min-w-34 text-center!">จำนวน</Table.Head><Table.Head>หน่วย</Table.Head><Table.Head class="text-right whitespace-nowrap">ราคาขาย</Table.Head><Table.Head class="text-right whitespace-nowrap">รวมเป็นเงิน</Table.Head>
+        </Table.Row>
+      </Table.Header>
+      <Table.Body>
         {#each till.lines as line (line.key)}
           {const product = $derived(line.product_id === null ? undefined : products.get(line.product_id))}
           {const quoted = $derived(till.priced.get(line.key))}
@@ -547,8 +546,8 @@
           {const tint = (color: string) => (active ? "" : color)}
             <!-- เลือกแถวด้วยคีย์บอร์ดได้จากปุ่มลูกศร -->
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-            <tr
-              class={["scroll-mt-12", active && "bg-accent text-on-accent"]}
+            <Table.Row
+              class={["scroll-mt-12", active && "bg-primary text-primary-foreground hover:bg-primary"]}
               aria-current={active ? "true" : undefined}
               onclick={() => {
                 till.selected = line.key;
@@ -556,19 +555,19 @@
               }}
               {@attach follow(active, line.qty)}
             >
-              <td class={["whitespace-nowrap", tint("bg-col-code")]}>{(line.pack ? pack?.barcode : product?.barcode) ?? "-"}</td>
-              <td>
+              <Table.Cell class={["whitespace-nowrap", tint("bg-col-code")]}>{(line.pack ? pack?.barcode : product?.barcode) ?? "-"}</Table.Cell>
+              <Table.Cell>
                 <span class="text-lg font-semibold">{name}</span>
                 {#if pack && product}
                   <span class="ml-1 opacity-80">({qty(line.qty * pack.size)} {product.unit})</span>
                 {/if}
                 {#if quoted?.short && product}
-                  <span class={["ml-2 inline-flex items-center gap-1 text-sm", tint("text-warn")]}>
+                  <span class={["ml-2 inline-flex items-center gap-1 text-sm", tint("text-warning")]}>
                     <Icon name="warning" size={16} />ในระบบเหลือ {qty(product.stock)} {product.unit}
                   </span>
                 {/if}
-              </td>
-              <td class="num">
+              </Table.Cell>
+              <Table.Cell class="text-right whitespace-nowrap">
                 <button
                   class="min-h-9 rounded-md px-2 underline decoration-dotted underline-offset-4"
                   title="ใส่ส่วนลดรายการนี้"
@@ -580,8 +579,8 @@
                       current: line.discount,
                     })}>{line.discount ? baht(line.discount) : "-"}</button
                 >
-              </td>
-              <td class={tint("bg-col-qty")}>
+              </Table.Cell>
+              <Table.Cell class={tint("bg-col-qty")}>
                 <div class="flex items-center justify-center">
                   {#if !fractional}
                     <button
@@ -610,8 +609,8 @@
                     >
                   {/if}
                 </div>
-              </td>
-              <td class="whitespace-nowrap">
+              </Table.Cell>
+              <Table.Cell class="whitespace-nowrap">
                 {#if product?.pack?.price}
                   {const other = $derived(line.pack ? product.unit : product.pack.unit)}
                   <button
@@ -621,34 +620,34 @@
                     onclick={() => till.switchPack(line.key)}>{unit}</button
                   >
                 {:else}{unit}{/if}
-              </td>
-              <td class={["num", tint("bg-col-price")]}>{baht(pack?.price ?? product?.price ?? line.price)}</td>
-              <td class={["num text-xl font-bold", tint("bg-col-sum")]}>{quoted ? baht(quoted.total) : ""}</td>
-            </tr>
+              </Table.Cell>
+              <Table.Cell class={["text-right whitespace-nowrap", tint("bg-col-price")]}>{baht(pack?.price ?? product?.price ?? line.price)}</Table.Cell>
+              <Table.Cell class={["text-right text-xl font-bold whitespace-nowrap", tint("bg-col-sum")]}>{quoted ? baht(quoted.total) : ""}</Table.Cell>
+            </Table.Row>
         {/each}
-      </tbody>
-    </table>
+      </Table.Body>
+    </Table.Root>
     {#if till.lines.length === 0}
       <div class="flex flex-col items-center px-4 py-8 text-center">
         {#if done}
           <p class="text-2xl font-semibold">บันทึกบิล {done.receipt_no} แล้ว</p>
-          <p class="mt-1 text-muted">
+          <p class="mt-1 text-muted-foreground">
             {done.customer_name ? `เซ็นไว้ชื่อ ${done.customer_name} ดูได้ที่เมนูค้างจ่าย` : "ยิงของลูกค้าคนถัดไปได้เลย"}
           </p>
-          <button
-            class="btn mt-3"
+          <Button variant="outline"
+            class="mt-3"
             onclick={() => {
               shop.printing = done;
               entryBox.focus();
-            }}><Icon name="print" />พิมพ์ใบเสร็จ</button
+            }}><Icon name="print" />พิมพ์ใบเสร็จ</Button
           >
         {:else}
           <p class="text-2xl font-semibold">พร้อมขาย ยิงสินค้าได้เลย</p>
-          <p class="mt-1 text-muted">ของหลายชิ้นพิมพ์จำนวนก่อนยิง เช่น 3* ของไม่มีบาร์โค้ดให้พิมพ์ชื่อ</p>
+          <p class="mt-1 text-muted-foreground">ของหลายชิ้นพิมพ์จำนวนก่อนยิง เช่น 3* ของไม่มีบาร์โค้ดให้พิมพ์ชื่อ</p>
         {/if}
       </div>
     {/if}
-  </div>
+  </Card.Root>
 </div>
 
 {#if qr}

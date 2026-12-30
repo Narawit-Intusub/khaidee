@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Input } from "$lib/components/ui/input";
   import { api, type Customer } from "../api";
   import { baht } from "../format";
   import { shop } from "../store.svelte";
@@ -61,24 +62,24 @@
 </script>
 
 <Modal title="ใครเซ็นไว้" width="28rem" {onclose}>
-  <input
+  <Input
     id="customer-search"
-    class="field text-lg"
+    class="text-lg"
     bind:value={search}
     onkeydown={keydown}
     placeholder="พิมพ์ชื่อเพื่อค้นหา หรือเพิ่มคนใหม่"
     aria-label="ชื่อลูกค้า"
-    maxlength="60"
+    maxlength={60}
     autocomplete="off"
     data-autofocus
   />
-  <ul class="mt-3 max-h-[46vh] min-h-40 overflow-y-auto rounded-lg border border-line">
+  <ul class="mt-3 max-h-[46vh] min-h-40 overflow-y-auto rounded-lg border border-border">
     {#each matches as customer, index (customer.id)}
       <li {@attach follow(index === picked)}>
         <button
           class={[
             "flex min-h-12 w-full items-center gap-3 px-4 text-left text-lg",
-            index === picked ? "bg-accent text-on-accent" : "hover:bg-accent-soft",
+            index === picked ? "bg-primary text-primary-foreground" : "hover:bg-accent",
           ]}
           onclick={() => pick(customer)}
         >
@@ -92,7 +93,7 @@
         <button
           class={[
             "flex min-h-12 w-full items-center gap-2 px-4 text-left text-lg",
-            picked === matches.length ? "bg-accent text-on-accent" : "text-accent hover:bg-accent-soft",
+            picked === matches.length ? "bg-primary text-primary-foreground" : "text-primary hover:bg-accent",
           ]}
           disabled={busy}
           onclick={add}
@@ -101,8 +102,8 @@
         </button>
       </li>
     {:else if matches.length === 0}
-      <li class="px-4 py-12 text-center text-muted">ยังไม่มีรายชื่อ พิมพ์ชื่อเพื่อเพิ่มคนแรก</li>
+      <li class="px-4 py-12 text-center text-muted-foreground">ยังไม่มีรายชื่อ พิมพ์ชื่อเพื่อเพิ่มคนแรก</li>
     {/if}
   </ul>
-  {#if error}<p class="mt-3 rounded-lg bg-danger-soft px-4 py-3 text-danger" role="alert">{error}</p>{/if}
+  {#if error}<p class="mt-3 rounded-lg bg-destructive/10 px-4 py-3 text-destructive" role="alert">{error}</p>{/if}
 </Modal>

@@ -1,21 +1,32 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn-svelte/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
 
 :root {
   color-scheme: light;
-  --bg: #e3ecf6;
-  --panel: #ffffff;
-  --sunken: #f1f6fb;
-  --line: #b8cadf;
-  --ink: #10233b;
-  --muted: #4a5d76;
-  --accent: #1560b8;
-  --accent-strong: #0e4a92;
-  --on-accent: #ffffff;
-  --accent-soft: #d9e8fa;
-  --warn: #8a4b00;
-  --warn-soft: #fdeccb;
-  --danger: #b3261e;
-  --danger-soft: #fbe3e1;
+  --radius: 0.625rem;
+  --background: #e3ecf6;
+  --foreground: #10233b;
+  --card: #ffffff;
+  --card-foreground: #10233b;
+  --popover: #ffffff;
+  --popover-foreground: #10233b;
+  --primary: #1560b8;
+  --primary-foreground: #ffffff;
+  --secondary: #d9e8fa;
+  --secondary-foreground: #10233b;
+  --muted: #f1f6fb;
+  --muted-foreground: #4a5d76;
+  --accent: #d9e8fa;
+  --accent-foreground: #10233b;
+  --destructive: #b3261e;
+  --warning: #8a4b00;
+  --success: #17693c;
+  --border: #b8cadf;
+  --input: #b8cadf;
+  --ring: #1560b8;
   --bar: #0f4a94;
   /* สีคอลัมน์ในบิล ช่วยให้กวาดตาหาช่องได้เร็ว */
   --col-code: #ffdf9b;
@@ -23,22 +34,29 @@
   --col-price: #f7f1bd;
   --col-sum: #cfe7da;
 }
-:root[data-theme="dark"] {
+
+.dark {
   color-scheme: dark;
-  --bg: #0c1420;
-  --panel: #152032;
-  --sunken: #101a29;
-  --line: #2c3e58;
-  --ink: #e6edf7;
-  --muted: #9babc1;
-  --accent: #5a9df0;
-  --accent-strong: #7db4f6;
-  --on-accent: #06182e;
-  --accent-soft: #1c3557;
-  --warn: #f2b85c;
-  --warn-soft: #3a2b10;
-  --danger: #f39a90;
-  --danger-soft: #43211f;
+  --background: #0c1420;
+  --foreground: #e6edf7;
+  --card: #152032;
+  --card-foreground: #e6edf7;
+  --popover: #152032;
+  --popover-foreground: #e6edf7;
+  --primary: #5a9df0;
+  --primary-foreground: #06182e;
+  --secondary: #1c3557;
+  --secondary-foreground: #e6edf7;
+  --muted: #101a29;
+  --muted-foreground: #9babc1;
+  --accent: #1c3557;
+  --accent-foreground: #e6edf7;
+  --destructive: #f39a90;
+  --warning: #f2b85c;
+  --success: #6fcf97;
+  --border: #2c3e58;
+  --input: #2c3e58;
+  --ring: #5a9df0;
   --bar: #103a70;
   --col-code: #46380f;
   --col-qty: #43272b;
@@ -47,21 +65,6 @@
 }
 
 @theme inline {
-  --font-sans: "IBM Plex Sans Thai", system-ui, sans-serif;
-  --color-bg: var(--bg);
-  --color-panel: var(--panel);
-  --color-sunken: var(--sunken);
-  --color-line: var(--line);
-  --color-ink: var(--ink);
-  --color-muted: var(--muted);
-  --color-accent: var(--accent);
-  --color-accent-strong: var(--accent-strong);
-  --color-on-accent: var(--on-accent);
-  --color-accent-soft: var(--accent-soft);
-  --color-warn: var(--warn);
-  --color-warn-soft: var(--warn-soft);
-  --color-danger: var(--danger);
-  --color-danger-soft: var(--danger-soft);
   --color-bar: var(--bar);
   --color-col-code: var(--col-code);
   --color-col-qty: var(--col-qty);
@@ -69,27 +72,57 @@
   --color-col-sum: var(--col-sum);
   /* กล่องยอดเงิน ตัวหนังสือขาวทั้งสองโหมด */
   --color-due: #8c1420;
-  --color-net: #1b1f26;
+  --color-total: #1b1f26;
+  --color-warning: var(--warning);
+  --color-success: var(--success);
+  --font-sans: "IBM Plex Sans Thai", system-ui, sans-serif;
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 @layer base {
+  * {
+    @apply border-border;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
   html,
   body,
   #app {
     height: 100%;
   }
   body {
-    background: var(--bg);
-    color: var(--ink);
-    font-family: var(--font-sans);
+    @apply bg-background font-sans text-foreground select-none;
     font-variant-numeric: tabular-nums;
     line-height: 1.5;
-    user-select: none;
     overflow: hidden;
   }
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: var(--line) transparent;
+  input,
+  textarea {
+    user-select: text;
   }
   button {
     cursor: pointer;
@@ -98,122 +131,23 @@
     cursor: not-allowed;
   }
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
 }
 
-@layer components {
-  .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-panel px-4 font-medium whitespace-nowrap;
-  }
-  .btn:hover:not(:disabled) {
-    @apply border-accent text-accent;
-  }
-  .btn:disabled {
-    @apply opacity-50;
-  }
-  .btn-primary {
-    @apply border-accent bg-accent text-on-accent;
-  }
-  .btn-primary:hover:not(:disabled) {
-    @apply border-accent-strong bg-accent-strong text-on-accent;
-  }
-  .btn-danger {
-    @apply border-danger bg-panel text-danger;
-  }
-  .btn-danger:hover:not(:disabled) {
-    @apply border-danger bg-danger-soft text-danger;
-  }
-  .btn-icon {
-    @apply grid size-10 shrink-0 place-items-center rounded-lg text-muted;
-  }
-  .btn-icon:hover:not(:disabled) {
-    @apply bg-accent-soft text-accent;
-  }
-  .btn-icon:disabled {
-    @apply opacity-40;
-  }
-  .field {
-    @apply block min-h-11 w-full rounded-lg border border-line bg-panel px-3 py-2 text-ink select-text;
-  }
-  .field::placeholder {
-    @apply text-muted opacity-80;
-  }
-  .field:focus {
-    @apply border-accent;
-    outline: 1px solid var(--accent);
-    outline-offset: 0;
-  }
-  .label {
-    @apply mb-1 block text-sm font-medium text-muted;
-  }
-  .hint {
-    @apply mt-1 text-sm text-muted;
-  }
-  .panel {
-    @apply rounded-xl border border-line bg-panel;
-  }
-  .chip {
-    @apply inline-flex min-h-10 items-center rounded-full border border-line bg-panel px-4 whitespace-nowrap;
-  }
-  .chip:hover {
-    @apply border-accent;
-  }
-  .chip[aria-pressed="true"] {
-    @apply border-accent bg-accent text-on-accent;
-  }
-  .table {
-    @apply w-full border-separate border-spacing-0 text-left;
-  }
-  .table th {
-    @apply sticky top-0 z-10 border-b border-line bg-accent-soft px-4 py-2.5 text-sm font-semibold whitespace-nowrap text-ink;
-  }
-  .table td {
-    @apply border-b border-line px-4 py-2.5;
-  }
-  .table tbody tr:last-child td {
-    @apply border-b-0;
-  }
-  .open-price {
-    @apply min-h-10 rounded-lg border border-white/35 bg-white/10 px-2.5 font-semibold whitespace-nowrap text-white max-[1100px]:px-1.5;
-  }
-  .open-price:hover {
-    @apply border-white bg-white/25;
-  }
-  .open-price:focus-visible {
-    outline-color: #fff;
-  }
-  /* ตารางบิลอ่านจากระยะไกล จึงมีเส้นแบ่งช่องและแถวเตี้ยกว่าตารางอื่น */
-  .bill :is(td, th) {
-    @apply border-r border-line px-3 py-1.5;
-  }
-  .bill tbody tr:last-child td {
-    @apply border-b;
-  }
-  .bill :is(td, th):last-child {
-    @apply border-r-0;
-  }
+/* ตารางบิลแถวเตี้ยกว่าตารางอื่น จะได้เห็นหลายรายการ */
+.bill :is(td, th) {
+  border-right: 1px solid var(--border);
+  padding: 0.25rem 0.75rem;
+}
+/* จอเตี้ย เช่น 1024×768 */
+@media (max-height: 780px) {
   .tool {
-    @apply inline-flex min-h-13 items-center gap-2.5 rounded-lg border border-line bg-panel px-4 font-semibold whitespace-nowrap;
+    height: 2.5rem;
   }
-  /* จอเตี้ย เช่น 1024×768: ย่อปุ่มและแถวให้เห็นรายการมากขึ้น */
-  @media (max-height: 780px) {
-    .tool {
-      @apply min-h-10;
-    }
-    .bill td {
-      @apply py-0;
-    }
-  }
-  .tool:hover:not(:disabled) {
-    @apply border-accent bg-accent-soft;
-  }
-  .tool:disabled {
-    @apply opacity-45;
-  }
-  .table .num {
-    @apply text-right whitespace-nowrap;
+  .bill td {
+    padding-block: 0;
   }
 }
 
@@ -229,6 +163,22 @@
   border: 0;
   border-top: 1px dashed #000;
   margin: 6px 0;
+}
+
+/* สรุปรายเดือน: กระดาษ A4 สีคงที่ทั้งสองโหมด */
+.sheet {
+  background: #fff;
+  color: #10233b;
+  font-size: 15px;
+  line-height: 1.5;
+  padding: 14mm 12mm;
+}
+.sheet h2 {
+  border-bottom: 1px solid #b8cadf;
+  font-size: 17px;
+  font-weight: 700;
+  margin-bottom: 4px;
+  padding-bottom: 4px;
 }
 
 #print-root {
@@ -249,7 +199,8 @@
     background: #fff !important;
   }
   #shell,
-  dialog {
+  [data-slot="dialog-overlay"],
+  [data-slot="dialog-content"] {
     display: none !important;
   }
   #print-root {

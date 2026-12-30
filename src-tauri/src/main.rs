@@ -1,8 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
-#[cfg(debug_assertions)]
 mod demo;
+mod pdf;
 
 use pos_core::Store;
 use std::path::PathBuf;
@@ -11,17 +11,15 @@ use tauri::Manager;
 
 pub struct AppState(pub Mutex<Store>);
 
+/// โฟลเดอร์ข้อมูลร้านจริง ใช้กลับมาหลังลองร้านตัวอย่าง
+pub struct Home(pub PathBuf);
+
 fn open_store(app: &tauri::App) -> Result<Store, Box<dyn std::error::Error>> {
     let dir = match std::env::var_os("KHAIDEE_DATA_DIR") {
         Some(dir) => PathBuf::from(dir),
         None => app.path().app_local_data_dir()?,
     };
-    #[allow(unused_mut)]
-    let mut store = Store::open(&dir)?;
-    #[cfg(debug_assertions)]
-    if std::env::var_os("KHAIDEE_DEMO").is_some() {
-        demo::fill(&mut store)?;
-    }
+    let store = Store::open(&dir)?;
     if let Err(error) = store.auto_backup(chrono::Local::now().naive_local()) {
         eprintln!("auto backup failed: {error}");
     }
@@ -38,8 +36,10 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        .manage(pdf::LastPdf::default())
         .setup(|app| match open_store(app) {
             Ok(store) => {
+                app.manage(Home(store.data_dir().to_owned()));
                 app.manage(AppState(Mutex::new(store)));
                 Ok(())
             }
@@ -80,6 +80,10 @@ fn main() {
             commands::data_info,
             commands::backup_to,
             commands::restore_from,
+            commands::start_demo,
+            commands::leave_demo,
+            pdf::save_pdf,
+            pdf::open_pdf,
         ])
         .run(tauri::generate_context!())
         .expect("เปิดโปรแกรมไม่ได้");

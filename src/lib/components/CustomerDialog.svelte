@@ -1,7 +1,11 @@
 <script lang="ts">
+  import { Button } from "$lib/components/ui/button";
+  import { Input } from "$lib/components/ui/input";
+  import { Label } from "$lib/components/ui/label";
   import { api, type Customer } from "../api";
   import { shop } from "../store.svelte";
   import Modal from "./Modal.svelte";
+  import { only, phone as phoneNumber } from "../typing";
 
   let {
     customer = null,
@@ -38,22 +42,20 @@
 
 <Modal title={customer ? "แก้รายชื่อ" : "เพิ่มรายชื่อ"} width="25rem" {onclose}>
   <form onsubmit={save}>
-    <label class="label" for="c-name">ชื่อ</label>
-    <input id="c-name" class="field" bind:value={name} placeholder="เช่น ลุงชัย ซอย 3" maxlength="60" autocomplete="off" data-autofocus />
-    <label class="label mt-4" for="c-phone">เบอร์โทร (ไม่ใส่ก็ได้)</label>
-    <input id="c-phone" class="field" bind:value={phone} maxlength="30" inputmode="tel" autocomplete="off" />
-    {#if error}<p class="mt-4 rounded-lg bg-danger-soft px-4 py-3 text-danger" role="alert">{error}</p>{/if}
+    <Label class="mb-2" for="c-name">ชื่อ</Label>
+    <Input id="c-name" bind:value={name} placeholder="เช่น ลุงชัย ซอย 3" maxlength={60} autocomplete="off" data-autofocus />
+    <Label class="mb-2 mt-4" for="c-phone">เบอร์โทร (ไม่ใส่ก็ได้)</Label>
+    <Input id="c-phone" bind:value={phone} {@attach only(phoneNumber)} inputmode="tel" autocomplete="off" />
+    {#if error}<p class="mt-4 rounded-lg bg-destructive/10 px-4 py-3 text-destructive" role="alert">{error}</p>{/if}
     <div class="mt-6 flex gap-3">
       {#if customer}
-        <button
-          type="button"
-          class="btn btn-danger"
+        <Button variant="destructive"
           disabled={busy || customer.balance !== 0}
           title={customer.balance ? "ยังมียอดค้างอยู่" : ""}
-          onclick={() => run(() => api.removeCustomer(customer.id))}>เอาออกจากรายชื่อ</button
+          onclick={() => run(() => api.removeCustomer(customer.id))}>เอาออกจากรายชื่อ</Button
         >
       {/if}
-      <button class="btn btn-primary flex-1" disabled={busy || !name.trim()}>บันทึก</button>
+      <Button type="submit" class="flex-1" disabled={busy || !name.trim()}>บันทึก</Button>
     </div>
   </form>
 </Modal>

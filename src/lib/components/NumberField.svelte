@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { Input } from "$lib/components/ui/input";
   import { untrack } from "svelte";
   import type { HTMLInputAttributes } from "svelte/elements";
   import { editable, parseScaled } from "../format";
+  import { amount, only } from "../typing";
 
   let {
     value = $bindable(),
@@ -19,7 +21,7 @@
     onvalue?: (value: number | null) => void;
     /** ไม่แสดงข้อความเตือนใต้ช่อง ใช้เมื่อที่จำกัด ขอบช่องยังเป็นสีแดง */
     quiet?: boolean;
-  } & Omit<HTMLInputAttributes, "value"> = $props();
+  } & Omit<HTMLInputAttributes, "value" | "type" | "files" | "style"> = $props();
 
   let text = $state(untrack(() => editable(value, digits)));
 
@@ -37,10 +39,11 @@
 </script>
 
 <span class="relative block">
-  <input
+  <Input
     {...rest}
-    class="field text-right aria-invalid:border-danger {extra}"
-    style:padding-right={suffix ? `${suffix.length * 0.55 + 1.6}rem` : undefined}
+    {@attach only(amount(digits))}
+    class="text-right {extra}"
+    style={suffix ? `padding-right: ${suffix.length * 0.55 + 1.6}rem` : undefined}
     inputmode="decimal"
     autocomplete="off"
     value={text}
@@ -49,11 +52,11 @@
     aria-invalid={text !== "" && value === null}
   />
   {#if suffix}
-    <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-muted">{suffix}</span>
+    <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-muted-foreground">{suffix}</span>
   {/if}
 </span>
 {#if !quiet && text !== "" && value === null}
-  <span class="mt-1 block text-sm text-danger">
+  <span class="mt-1 block text-sm text-destructive">
     {digits ? `ใส่ตัวเลข ทศนิยมไม่เกิน ${digits} ตำแหน่ง` : "ใส่จำนวนเต็ม"}
   </span>
 {/if}

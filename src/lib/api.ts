@@ -168,6 +168,7 @@ export interface DataInfo {
   data_dir: string;
   backup_dir: string;
   last_backup: string | null;
+  demo: boolean;
 }
 
 export const api = {
@@ -202,10 +203,15 @@ export const api = {
     invoke<Customer>("pay_debt", { customerId, amount, method }),
   voidPayment: (id: number) => invoke<void>("void_payment", { id }),
   report: (from: string, to: string) => invoke<Report>("report", { from, to }),
+  /** บันทึกหน้าที่อยู่ใน #print-root เป็น PDF ขนาด A4 */
+  savePdf: (path: string) => invoke<void>("save_pdf", { path }),
+  openPdf: () => invoke<void>("open_pdf"),
   promptpayQr: (id: string, amount: number) => invoke<string>("promptpay_qr", { id, amount }),
   settings: () => invoke<Settings>("get_settings"),
   saveSettings: (input: Settings) => invoke<Settings>("save_settings", { input }),
   dataInfo: () => invoke<DataInfo>("data_info"),
   backupTo: (path: string) => invoke<void>("backup_to", { path }),
   restoreFrom: (path: string) => invoke<string>("restore_from", { path }),
+  startDemo: () => invoke<void>("start_demo"),
+  leaveDemo: () => invoke<void>("leave_demo"),
 };

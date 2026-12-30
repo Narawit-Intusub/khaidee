@@ -39,6 +39,7 @@ const dateFormat = new Intl.DateTimeFormat("th-TH", {
   year: "numeric",
 });
 const shortFormat = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short" });
+const longMonthFormat = new Intl.DateTimeFormat("th-TH", { month: "long", year: "numeric" });
 const monthFormat = new Intl.DateTimeFormat("th-TH", { month: "short", year: "2-digit" });
 
 const toDate = (text: string) => new Date(text.length === 10 ? `${text}T00:00:00` : text.replace(" ", "T"));
@@ -46,6 +47,8 @@ const toDate = (text: string) => new Date(text.length === 10 ? `${text}T00:00:00
 export const date = (text: string) => dateFormat.format(toDate(text));
 export const shortDate = (text: string) => shortFormat.format(toDate(text));
 export const month = (text: string) => monthFormat.format(toDate(text));
+/** ชื่อเดือนเต็ม เช่น ธันวาคม 2569 */
+export const monthName = (text: string) => longMonthFormat.format(toDate(text)).replace("พ.ศ. ", "");
 export const time = (text: string) => text.slice(11, 16);
 export const dateTime = (text: string) => `${date(text)} ${time(text)}`;
 

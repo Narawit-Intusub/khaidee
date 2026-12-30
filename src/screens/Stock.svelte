@@ -1,4 +1,9 @@
 <script lang="ts">
+  import { Button } from "$lib/components/ui/button";
+  import { Toggle } from "$lib/components/ui/toggle";
+  import { Input } from "$lib/components/ui/input";
+  import * as Card from "$lib/components/ui/card";
+  import * as Table from "$lib/components/ui/table";
   import { api, type Movement, type Product, type StockSummary } from "../lib/api";
   import Icon from "../lib/components/Icon.svelte";
   import StockDialog from "../lib/components/StockDialog.svelte";
@@ -49,93 +54,92 @@
   <header class="flex items-center gap-3">
     <h1 class="text-2xl font-semibold">สต็อก</h1>
     <div class="mr-auto ml-3 flex gap-2" role="group" aria-label="มุมมอง">
-      <button class="chip" aria-pressed={tab === "levels"} onclick={() => (tab = "levels")}>คงเหลือ</button>
-      <button class="chip" aria-pressed={tab === "history"} onclick={() => showHistory(null)}>ประวัติเข้าออก</button>
+      <Toggle variant="outline" bind:pressed={() => tab === "levels", () => (tab = "levels")}>คงเหลือ</Toggle>
+      <Toggle variant="outline" bind:pressed={() => tab === "history", () => showHistory(null)}>ประวัติเข้าออก</Toggle>
     </div>
     {#if tab === "levels"}
-      <button class="chip" aria-pressed={lowOnly} onclick={() => (lowOnly = !lowOnly)}>
+      <Toggle variant="outline" bind:pressed={() => lowOnly, () => (lowOnly = !lowOnly)}>
         ใกล้หมด {shop.lowCount}
-      </button>
-      <input class="field w-64" bind:value={search} placeholder="ค้นหา หรือยิงเพื่อรับเข้า" aria-label="ค้นหาสินค้า" />
+      </Toggle>
+      <Input class="w-64" bind:value={search} placeholder="ค้นหา หรือยิงเพื่อรับเข้า" aria-label="ค้นหาสินค้า" />
     {:else if historyOf}
-      <button class="chip gap-2" onclick={() => showHistory(null)}>{historyOf.name}<Icon name="close" size={16} /></button>
+      <Button variant="outline" size="sm" class="gap-2" onclick={() => showHistory(null)}>{historyOf.name}<Icon name="close" size={16} /></Button>
     {/if}
   </header>
 
   {#if summary && tab === "levels"}
-    <p class="text-muted">
-      สินค้า <b class="font-semibold text-ink">{summary.product_count}</b> รายการ มูลค่าตามทุน
-      <b class="font-semibold text-ink">{baht(summary.value)}</b> บาท
+    <p class="text-muted-foreground">
+      สินค้า <b class="font-semibold text-foreground">{summary.product_count}</b> รายการ มูลค่าตามทุน
+      <b class="font-semibold text-foreground">{baht(summary.value)}</b> บาท
     </p>
   {/if}
 
-  <div class="panel min-h-0 flex-1 overflow-auto">
+  <Card.Root class="gap-0 p-0 min-h-0 flex-1 overflow-auto">
     {#if tab === "levels"}
       {#if found.length === 0}
-        <p class="mt-24 text-center text-muted">{lowOnly ? "ไม่มีสินค้าใกล้หมด" : "ไม่พบสินค้า"}</p>
+        <p class="mt-24 text-center text-muted-foreground">{lowOnly ? "ไม่มีสินค้าใกล้หมด" : "ไม่พบสินค้า"}</p>
       {:else}
-        <table class="table">
-          <thead>
-            <tr><th>ชื่อสินค้า</th><th class="num">คงเหลือ</th><th class="num">จุดเตือน</th><th></th></tr>
-          </thead>
-          <tbody>
+        <Table.Root>
+          <Table.Header>
+            <Table.Row><Table.Head>ชื่อสินค้า</Table.Head><Table.Head class="text-right whitespace-nowrap">คงเหลือ</Table.Head><Table.Head class="text-right whitespace-nowrap">จุดเตือน</Table.Head><Table.Head></Table.Head></Table.Row>
+          </Table.Header>
+          <Table.Body>
             {#each found as product (product.id)}
-              <tr>
-                <td class="font-medium">{product.name}</td>
-                <td class="num text-lg font-semibold">
-                  <span class={["inline-flex items-center gap-2", isLow(product) && "text-warn"]}>
+              <Table.Row>
+                <Table.Cell class="font-medium">{product.name}</Table.Cell>
+                <Table.Cell class="text-right whitespace-nowrap text-lg font-semibold">
+                  <span class={["inline-flex items-center gap-2", isLow(product) && "text-warning"]}>
                     {#if isLow(product)}<Icon name="warning" size={17} />{/if}
                     {qty(product.stock)}
-                    <span class="text-base font-normal text-muted">{product.unit}</span>
+                    <span class="text-base font-normal text-muted-foreground">{product.unit}</span>
                   </span>
-                  {#if inPacks(product)}<span class="block text-sm font-normal text-muted">{inPacks(product)}</span>{/if}
-                </td>
-                <td class="num text-muted">{qty(product.low_stock)}</td>
-                <td class="w-px">
+                  {#if inPacks(product)}<span class="block text-sm font-normal text-muted-foreground">{inPacks(product)}</span>{/if}
+                </Table.Cell>
+                <Table.Cell class="text-right whitespace-nowrap text-muted-foreground">{qty(product.low_stock)}</Table.Cell>
+                <Table.Cell class="w-px">
                   <div class="flex gap-2">
-                    <button class="btn" onclick={() => (dialog = { product, mode: "receive" })}>รับเข้า</button>
-                    <button class="btn" onclick={() => (dialog = { product, mode: "adjust" })}>ปรับยอด</button>
-                    <button
-                      class="btn-icon"
+                    <Button variant="outline" onclick={() => (dialog = { product, mode: "receive" })}>รับเข้า</Button>
+                    <Button variant="outline" onclick={() => (dialog = { product, mode: "adjust" })}>ปรับยอด</Button>
+                    <Button variant="ghost" size="icon"
                       onclick={() => showHistory(product)}
                       title="ประวัติ"
-                      aria-label="ประวัติ {product.name}"><Icon name="history" /></button
+                      aria-label="ประวัติ {product.name}"><Icon name="history" /></Button
                     >
                   </div>
-                </td>
-              </tr>
+                </Table.Cell>
+              </Table.Row>
             {/each}
-          </tbody>
-        </table>
+          </Table.Body>
+        </Table.Root>
       {/if}
     {:else if movements.length === 0}
-      <p class="mt-24 text-center text-muted">ยังไม่มีการเคลื่อนไหว</p>
+      <p class="mt-24 text-center text-muted-foreground">ยังไม่มีการเคลื่อนไหว</p>
     {:else}
-      <table class="table">
-        <thead>
-          <tr>
-            <th>เวลา</th><th>สินค้า</th><th>รายการ</th><th class="num">จำนวน</th><th class="num">คงเหลือ</th>
-            <th>หมายเหตุ</th>
-          </tr>
-        </thead>
-        <tbody>
+      <Table.Root>
+        <Table.Header>
+          <Table.Row>
+            <Table.Head>เวลา</Table.Head><Table.Head>สินค้า</Table.Head><Table.Head>รายการ</Table.Head><Table.Head class="text-right whitespace-nowrap">จำนวน</Table.Head><Table.Head class="text-right whitespace-nowrap">คงเหลือ</Table.Head>
+            <Table.Head>หมายเหตุ</Table.Head>
+          </Table.Row>
+        </Table.Header>
+        <Table.Body>
           {#each movements as m (m.id)}
-            <tr>
-              <td class="whitespace-nowrap text-muted">{dateTime(m.created_at)}</td>
-              <td class="font-medium">{m.product_name}</td>
-              <td class="whitespace-nowrap">{kinds[m.kind]}</td>
-              <td class={["num font-semibold", m.qty > 0 && "text-accent"]}>{m.qty > 0 ? "+" : ""}{qty(m.qty)}</td>
-              <td class="num">{qty(m.balance)} {m.unit}</td>
-              <td class="text-muted">{[m.receipt_no, m.note].filter(Boolean).join(" ")}</td>
-            </tr>
+            <Table.Row>
+              <Table.Cell class="whitespace-nowrap text-muted-foreground">{dateTime(m.created_at)}</Table.Cell>
+              <Table.Cell class="font-medium">{m.product_name}</Table.Cell>
+              <Table.Cell class="whitespace-nowrap">{kinds[m.kind]}</Table.Cell>
+              <Table.Cell class={["text-right whitespace-nowrap font-semibold", m.qty > 0 && "text-primary"]}>{m.qty > 0 ? "+" : ""}{qty(m.qty)}</Table.Cell>
+              <Table.Cell class="text-right whitespace-nowrap">{qty(m.balance)} {m.unit}</Table.Cell>
+              <Table.Cell class="text-muted-foreground">{[m.receipt_no, m.note].filter(Boolean).join(" ")}</Table.Cell>
+            </Table.Row>
           {/each}
-        </tbody>
-      </table>
+        </Table.Body>
+      </Table.Root>
       {#if movements.length === 300}
-        <p class="p-4 text-center text-muted">แสดง 300 รายการล่าสุด</p>
+        <p class="p-4 text-center text-muted-foreground">แสดง 300 รายการล่าสุด</p>
       {/if}
     {/if}
-  </div>
+  </Card.Root>
 </div>
 
 {#if dialog}

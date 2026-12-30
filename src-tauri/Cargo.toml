@@ -14,3 +14,6 @@ serde = { version = "1.0.230", features = ["derive"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
+# รุ่นเดียวกับที่ tauri ใช้ เรียกคำสั่งบันทึก PDF ของ WebView2 โดยตรง
+webview2-com = "0.39"
+windows-core = "0.62"

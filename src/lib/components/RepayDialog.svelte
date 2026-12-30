@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { Button } from "$lib/components/ui/button";
+  import { Toggle } from "$lib/components/ui/toggle";
+  import { Label } from "$lib/components/ui/label";
   import { api, type Customer } from "../api";
   import { baht } from "../format";
   import { shop } from "../store.svelte";
@@ -49,30 +52,28 @@
   <Modal title="รับเงินจาก {customer.name}" width="25rem" {onclose}>
     <form onsubmit={submit}>
       <p class="flex items-baseline justify-between">
-        <span class="text-muted">ค้างอยู่</span><span class="text-3xl font-bold">{baht(customer.balance)}</span>
+        <span class="text-muted-foreground">ค้างอยู่</span><span class="text-3xl font-bold">{baht(customer.balance)}</span>
       </p>
-      <label class="label mt-4" for="repay">รับมาครั้งนี้ (จ่ายบางส่วนได้)</label>
+      <Label class="mb-2 mt-4" for="repay">รับมาครั้งนี้ (จ่ายบางส่วนได้)</Label>
       <NumberField id="repay" bind:value={amount} suffix="บาท" class="text-2xl font-semibold" data-autofocus />
       {#if amount !== null && amount > customer.balance}
-        <p class="mt-1 text-sm text-danger">มากกว่ายอดค้าง ใส่เฉพาะส่วนที่ตัดหนี้ แล้วทอนส่วนที่เหลือ</p>
+        <p class="mt-1 text-sm text-destructive">มากกว่ายอดค้าง ใส่เฉพาะส่วนที่ตัดหนี้ แล้วทอนส่วนที่เหลือ</p>
       {:else if valid && amount! < customer.balance}
-        <p class="mt-1 text-sm text-muted">จะเหลือค้างอีก {baht(customer.balance - amount!)} บาท</p>
+        <p class="mt-1 text-sm text-muted-foreground">จะเหลือค้างอีก {baht(customer.balance - amount!)} บาท</p>
       {/if}
       <div class="mt-4 flex gap-2" role="group" aria-label="วิธีจ่าย">
-        <button type="button" class="chip" aria-pressed={method === "cash"} onclick={() => (method = "cash")}>เงินสด</button>
-        <button
-          type="button"
-          class="chip disabled:opacity-45"
+        <Toggle variant="outline" bind:pressed={() => method === "cash", () => (method = "cash")}>เงินสด</Toggle>
+        <Toggle
+          variant="outline"
           disabled={!canQr}
           title={canQr ? "" : "ใส่เบอร์พร้อมเพย์ในหน้าตั้งค่าก่อน"}
-          aria-pressed={method === "promptpay"}
-          onclick={() => (method = "promptpay")}>พร้อมเพย์</button
+          bind:pressed={() => method === "promptpay", () => (method = "promptpay")}>พร้อมเพย์</Toggle
         >
       </div>
-      {#if error}<p class="mt-4 rounded-lg bg-danger-soft px-4 py-3 text-danger" role="alert">{error}</p>{/if}
-      <button class="btn btn-primary mt-6 min-h-13 w-full text-lg" disabled={!valid || busy}>
+      {#if error}<p class="mt-4 rounded-lg bg-destructive/10 px-4 py-3 text-destructive" role="alert">{error}</p>{/if}
+      <Button type="submit" size="lg" class="mt-6 w-full" disabled={!valid || busy}>
         {method === "promptpay" ? "แสดง QR" : "รับเงินแล้ว"}
-      </button>
+      </Button>
     </form>
   </Modal>
 {/if}

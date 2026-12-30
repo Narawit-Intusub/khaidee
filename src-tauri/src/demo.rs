@@ -1,10 +1,12 @@
-//! ข้อมูลตัวอย่างสำหรับลองโปรแกรม มีเฉพาะตัว debug และเติมให้เฉพาะตอนที่ยังไม่มีสินค้า
+//! ร้านตัวอย่างสำหรับลองโปรแกรม อยู่คนละโฟลเดอร์กับข้อมูลร้านจริง และสร้างใหม่ทุกครั้งที่เปิด
 
-use chrono::{Days, Local, NaiveTime};
-use pos_core::products::ProductInput;
+use chrono::{Datelike, Days, Local, Months, NaiveDate, NaiveDateTime, NaiveTime};
+use pos_core::products::{Pack, Product, ProductInput};
 use pos_core::sales::{Cart, CartItem, PayMethod};
 use pos_core::settings::Settings;
 use pos_core::{Result, Store};
+use std::collections::HashMap;
+use std::path::Path;
 
 type Row = (
     &'static str,
@@ -194,35 +196,69 @@ const PRODUCTS: &[Row] = &[
     ),
 ];
 
-pub fn fill(store: &mut Store) -> Result<()> {
-    if !store.products()?.is_empty() {
-        return Ok(());
+/// ชื่อสินค้า, หน่วยใหญ่, จำนวนต่อหน่วย, ราคา, บาร์โค้ด
+const PACKS: &[(&str, &str, i64, i64, &str)] = &[
+    ("น้ำดื่ม 600 มล.", "แพ็ก", 12, 7500, "2000000000516"),
+    ("บะหมี่กึ่งสำเร็จรูป ต้มยำกุ้ง", "กล่อง", 30, 19500, "2000000000523"),
+];
+
+const CUSTOMERS: &[&str] = &["ป้าศรี (ตัวอย่าง)", "ช่างเอก (ตัวอย่าง)", "น้องฝน (ตัวอย่าง)"];
+
+fn at(day: NaiveDate, minute: u32) -> NaiveDateTime {
+    day.and_time(NaiveTime::from_hms_opt(8 + minute / 60, minute % 60, 0).unwrap_or_default())
+}
+
+fn input(row: &Row) -> ProductInput {
+    let &(name, category, unit, barcode, cost, price, _, low) = row;
+    ProductInput {
+        barcode: Some(barcode.into()),
+        name: name.into(),
+        category: Some(category.into()),
+        unit: unit.into(),
+        cost,
+        price,
+        low_stock: low * 1000,
+        fractional: unit == "กก.",
+        pack: PACKS
+            .iter()
+            .find(|pack| pack.0 == name)
+            .map(|&(_, unit, size, price, barcode)| Pack {
+                unit: unit.into(),
+                size,
+                price: Some(price),
+                barcode: Some(barcode.into()),
+            }),
     }
-    let today = Local::now().date_naive();
-    let at = |days_ago: u64, minute: u32| {
-        let time = NaiveTime::from_hms_opt(8 + minute / 60, minute % 60, 0).unwrap_or_default();
-        (today - Days::new(days_ago)).and_time(time)
-    };
+}
+
+/// สร้างร้านตัวอย่างใหม่ทั้งหมดใน `dir` บิลเริ่มตั้งแต่ต้นเดือนที่แล้วถึงเมื่อวาน
+/// `real` คือการตั้งค่าของร้านจริง เอามาแค่สีหน้าจอกับขนาดกระดาษ
+pub fn create(dir: &Path, real: &Settings) -> Result<Store> {
+    if dir.exists() {
+        std::fs::remove_dir_all(dir)?;
+    }
+    let mut store = Store::open(dir)?;
     store.save_settings(Settings {
         shop_name: "ร้านตัวอย่าง".into(),
         address: "99 ถนนตัวอย่าง ตำบลทดลอง".into(),
+        theme: real.theme.clone(),
+        paper_mm: real.paper_mm,
         ..Settings::default()
     })?;
-    let mut products = Vec::new();
-    for &(name, category, unit, barcode, cost, price, stock, low) in PRODUCTS {
-        let input = ProductInput {
-            barcode: Some(barcode.into()),
-            name: name.into(),
-            category: Some(category.into()),
-            unit: unit.into(),
-            cost,
-            price,
-            low_stock: low * 1000,
-            fractional: unit == "กก.",
-            pack: None,
-        };
-        products.push(store.create_product(input, stock * 1000, at(14, 0))?);
+
+    let today = Local::now().date_naive();
+    let yesterday = today - Days::new(1);
+    let first = (today - Months::new(1)).with_day(1).unwrap_or(yesterday);
+    let mut full = HashMap::new();
+    for row in PRODUCTS {
+        let product = store.create_product(input(row), row.6 * 1000, at(first, 0))?;
+        full.insert(product.id, row.6 * 1000);
     }
+    let mut customers = Vec::new();
+    for name in CUSTOMERS {
+        customers.push(store.create_customer(name, "", at(first, 0))?.id);
+    }
+
     // ลำดับสุ่มเทียมแบบคงที่ เปิดกี่ครั้งก็ได้ข้อมูลหน้าตาเดิม
     let mut seed: u64 = 20_270_101;
     let mut next = |limit: u64| {
@@ -231,31 +267,115 @@ pub fn fill(store: &mut Store) -> Result<()> {
             .wrapping_add(1_442_695_040_888_963_407);
         (seed >> 33) % limit
     };
-    for days_ago in (1..=13).rev() {
-        for bill in 0..(5 + next(6) as u32) {
-            let mut items: Vec<CartItem> = Vec::new();
-            for _ in 0..=next(4) {
-                let product = &products[next(products.len() as u64) as usize];
-                if items.iter().any(|item| item.product_id == Some(product.id)) {
-                    continue;
-                }
-                let qty = 1000 * (1 + next(3) as i64);
-                items.push(CartItem {
-                    product_id: Some(product.id),
-                    qty,
-                    ..Default::default()
-                });
+    let mut last_bill = None;
+    for day in first.iter_days().take_while(|day| *day <= yesterday) {
+        let products = store.products()?;
+        for product in &products {
+            let refill = full[&product.id];
+            if product.stock < refill / 3 {
+                store.receive_stock(product.id, refill, product.cost, false, "", at(day, 5))?;
             }
-            let cart = Cart { items, discount: 0 };
+        }
+        for bill in 0..(4 + next(5) as u32) {
+            let cart = random_cart(&products, &mut next);
             let total = store.quote(&cart)?.total;
-            let method = if next(3) == 0 {
-                PayMethod::Promptpay
-            } else {
-                PayMethod::Cash
+            let method = match next(12) {
+                0 => PayMethod::Credit(customers[next(customers.len() as u64) as usize]),
+                1..=4 => PayMethod::Promptpay,
+                _ => PayMethod::Cash,
             };
-            let received = (total + 9_999) / 10_000 * 10_000;
-            store.create_sale(&cart, method, received, total, at(days_ago, 30 + bill * 55))?;
+            let received = match method {
+                PayMethod::Cash => (total + 9_999) / 10_000 * 10_000,
+                PayMethod::Promptpay => total,
+                PayMethod::Credit(_) => 0,
+            };
+            let time = at(day, 30 + bill * 70);
+            last_bill = Some(store.create_sale(&cart, method, received, total, time)?.id);
         }
     }
-    Ok(())
+
+    // ให้มีครบทุกแบบ: จ่ายหนี้หมดแล้ว จ่ายบางส่วน ยังไม่จ่าย บิลที่ยกเลิก และของใกล้หมด
+    let evening = at(yesterday, 660);
+    for customer in store.customers()? {
+        let amount = match customers.iter().position(|id| *id == customer.id) {
+            Some(0) => customer.balance,
+            Some(1) => customer.balance / 2,
+            _ => 0,
+        };
+        if amount > 0 {
+            store.pay_debt(customer.id, amount, PayMethod::Cash, evening)?;
+        }
+    }
+    if let Some(id) = last_bill {
+        store.void_sale(id, "ตัวอย่างบิลที่ยกเลิก", evening)?;
+    }
+    for product in store.products()? {
+        let left = match product.name.as_str() {
+            "กระเทียมไทย" => 1000,
+            "ถ่านไฟฉาย AA แพ็ก 4" => 0,
+            _ => continue,
+        };
+        store.adjust_stock(product.id, left, "นับสต็อก", evening)?;
+    }
+    Ok(store)
+}
+
+fn random_cart(products: &[Product], next: &mut impl FnMut(u64) -> u64) -> Cart {
+    let mut items: Vec<CartItem> = Vec::new();
+    for _ in 0..=next(4) {
+        let product = &products[next(products.len() as u64) as usize];
+        if items.iter().any(|item| item.product_id == Some(product.id)) {
+            continue;
+        }
+        let pack = product.pack.is_some() && next(3) == 0;
+        items.push(CartItem {
+            product_id: Some(product.id),
+            pack,
+            qty: if pack {
+                1000
+            } else {
+                1000 * (1 + next(3) as i64)
+            },
+            ..Default::default()
+        });
+    }
+    if next(8) == 0 {
+        items.push(CartItem {
+            name: "น้ำแข็ง".into(),
+            price: 500 * (1 + next(2) as i64),
+            qty: 1000,
+            ..Default::default()
+        });
+    }
+    Cart { items, discount: 0 }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sample_shop_has_every_kind_of_data() {
+        let dir = std::env::temp_dir().join(format!("khaidee-demo-{}", std::process::id()));
+        // สร้างซ้ำทับของเดิมได้
+        for _ in 0..2 {
+            let store = create(&dir, &Settings::default()).unwrap();
+            let products = store.products().unwrap();
+            assert_eq!(products.len(), PRODUCTS.len());
+            assert_eq!(products.iter().filter(|p| p.pack.is_some()).count(), 2);
+            assert!(products.iter().all(|p| p.stock >= 0));
+
+            let today = Local::now().date_naive();
+            let first = (today - Months::new(1)).with_day(1).unwrap();
+            let report = store
+                .report(&first.to_string(), &today.to_string())
+                .unwrap();
+            assert!(report.bills > 100 && report.voided == 1);
+            assert!(report.profit > 0 && report.no_cost > 0);
+            assert!(report.credit > 0 && report.repaid_cash > 0 && report.promptpay > 0);
+            let customers = store.customers().unwrap();
+            assert_eq!(customers.iter().filter(|c| c.balance > 0).count(), 2);
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

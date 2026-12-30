@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from "$lib/components/ui/button";
   import { api } from "../api";
   import { baht } from "../format";
   import { shop } from "../store.svelte";
@@ -36,16 +37,16 @@
       <div class="mt-4 size-64"></div>
     {:then svg}
       <!-- QR ต้องอยู่บนพื้นขาวเสมอ แม้อยู่ในโหมดมืด -->
-      <div class="mt-4 overflow-hidden rounded-xl border border-line bg-white [&>svg]:size-64">{@html svg}</div>
+      <div class="mt-4 overflow-hidden rounded-xl border border-border bg-white [&>svg]:size-64">{@html svg}</div>
     {:catch e}
-      <p class="mt-4 text-danger">{e}</p>
+      <p class="mt-4 text-destructive">{e}</p>
     {/await}
     <p class="mt-3 font-medium">พร้อมเพย์ {id}</p>
-    <p class="text-muted">ดูในแอปธนาคารว่าเงินเข้าแล้ว จึงกดยืนยัน</p>
+    <p class="text-muted-foreground">ดูในแอปธนาคารว่าเงินเข้าแล้ว จึงกดยืนยัน</p>
   </div>
-  {#if error}<p class="mt-3 rounded-lg bg-danger-soft px-4 py-3 text-danger" role="alert">{error}</p>{/if}
+  {#if error}<p class="mt-3 rounded-lg bg-destructive/10 px-4 py-3 text-destructive" role="alert">{error}</p>{/if}
   <div class="mt-5 grid grid-cols-[auto_1fr] gap-3">
-    <button class="btn min-h-14" onclick={onclose}>ยังไม่จ่าย</button>
-    <button class="btn btn-primary min-h-14 text-lg" disabled={busy} onclick={confirm}>{confirmLabel}</button>
+    <Button variant="outline" size="lg" onclick={onclose}>ยังไม่จ่าย</Button>
+    <Button size="lg" disabled={busy} onclick={confirm}>{confirmLabel}</Button>
   </div>
 </Modal>

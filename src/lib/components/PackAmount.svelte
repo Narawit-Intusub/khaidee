@@ -45,7 +45,7 @@
       data-autofocus={autofocus || undefined}
     />
   </div>
-  <span class="pt-3 text-muted">กับ</span>
+  <span class="pt-3 text-muted-foreground">กับ</span>
   <div class="min-w-0 flex-1">
     <NumberField id="{id}-loose" bind:value={loose} digits={3} suffix={unit} aria-label="เศษเป็น{unit}" />
   </div>

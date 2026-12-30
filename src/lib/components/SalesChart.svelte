@@ -59,14 +59,14 @@
   {#if width}
     <svg {width} height={HEIGHT + FOOT} role="group" aria-label="กราฟยอดขาย{monthly ? 'รายเดือน' : 'รายวัน'}">
       {#each ticks as tick (tick)}
-        <line x1={AXIS} x2={width} y1={y(tick)} y2={y(tick)} stroke="var(--line)" />
-        <text x={AXIS - 10} y={y(tick) + 4} text-anchor="end" font-size="12" fill="var(--muted)">
+        <line x1={AXIS} x2={width} y1={y(tick)} y2={y(tick)} stroke="var(--border)" />
+        <text x={AXIS - 10} y={y(tick) + 4} text-anchor="end" font-size="12" fill="var(--muted-foreground)">
           {(tick / 100).toLocaleString("en-US")}
         </text>
       {/each}
       {#each rows as row, i (row.day)}
         {#if row.sales > 0}
-          <path d={column(row.sales, i)} fill="var(--accent)" opacity={active === null || active === i ? 1 : 0.45} />
+          <path d={column(row.sales, i)} fill="var(--primary)" opacity={active === null || active === i ? 1 : 0.45} />
         {/if}
         {#if i % labelEvery === 0}
           <text
@@ -74,7 +74,7 @@
             y={HEIGHT + 19}
             text-anchor="middle"
             font-size="12"
-            fill="var(--muted)">{monthly ? month(row.day) : shortDate(row.day)}</text
+            fill="var(--muted-foreground)">{monthly ? month(row.day) : shortDate(row.day)}</text
           >
         {/if}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -99,13 +99,13 @@
       {const row = $derived(rows[active]!)}
       {const x = $derived(AXIS + band * (active + 0.5))}
       <div
-        class="pointer-events-none absolute top-0 z-10 w-44 rounded-lg border border-line bg-panel px-3 py-2 shadow-lg"
+        class="pointer-events-none absolute top-0 z-10 w-44 rounded-lg border border-border bg-card px-3 py-2 shadow-lg"
         style:left="{x + 192 > width ? x - 188 : x + 14}px"
       >
-        <div class="text-sm text-muted">{name(row.day)}</div>
+        <div class="text-sm text-muted-foreground">{name(row.day)}</div>
         <div class="text-lg font-semibold">{baht(row.sales)}</div>
-        <div class="text-sm text-muted">กำไร {baht(row.profit)}</div>
-        <div class="text-sm text-muted">{row.bills} บิล</div>
+        <div class="text-sm text-muted-foreground">กำไร {baht(row.profit)}</div>
+        <div class="text-sm text-muted-foreground">{row.bills} บิล</div>
       </div>
     {/if}
   {/if}

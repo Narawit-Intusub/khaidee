@@ -1,4 +1,10 @@
 <script lang="ts">
+  import { Button } from "$lib/components/ui/button";
+  import { Toggle } from "$lib/components/ui/toggle";
+  import { Input } from "$lib/components/ui/input";
+  import { Label } from "$lib/components/ui/label";
+  import * as Card from "$lib/components/ui/card";
+  import * as Table from "$lib/components/ui/table";
   import { api, type Sale } from "../lib/api";
   import Icon from "../lib/components/Icon.svelte";
   import Modal from "../lib/components/Modal.svelte";
@@ -59,70 +65,69 @@
   <section class="flex min-w-0 flex-1 flex-col gap-4 p-5">
     <header class="flex items-center gap-3">
       <h1 class="mr-auto text-2xl font-semibold">บิล</h1>
-      <input class="field w-60" bind:value={search} placeholder="ค้นหาเลขที่บิล" aria-label="ค้นหาเลขที่บิล" />
+      <Input class="w-60" bind:value={search} placeholder="ค้นหาเลขที่บิล" aria-label="ค้นหาเลขที่บิล" />
     </header>
     <RangePicker bind:from bind:to />
-    <div class="panel min-h-0 flex-1 overflow-auto">
+    <Card.Root class="gap-0 p-0 min-h-0 flex-1 overflow-auto">
       {#if sales.length === 0}
-        <p class="mt-24 text-center text-muted">ไม่มีบิลในช่วงนี้</p>
+        <p class="mt-24 text-center text-muted-foreground">ไม่มีบิลในช่วงนี้</p>
       {:else}
-        <table class="table">
-          <thead>
-            <tr><th>เลขที่</th><th>วันที่</th><th>เวลา</th><th>รับด้วย</th><th class="num">ยอดสุทธิ</th></tr>
-          </thead>
-          <tbody>
+        <Table.Root>
+          <Table.Header>
+            <Table.Row><Table.Head>เลขที่</Table.Head><Table.Head>วันที่</Table.Head><Table.Head>เวลา</Table.Head><Table.Head>รับด้วย</Table.Head><Table.Head class="text-right whitespace-nowrap">ยอดสุทธิ</Table.Head></Table.Row>
+          </Table.Header>
+          <Table.Body>
             {#each sales as sale (sale.id)}
-              <tr
-                class="cursor-pointer hover:bg-sunken {selected?.id === sale.id ? 'bg-accent-soft!' : ''}"
+              <Table.Row
+                class="cursor-pointer hover:bg-muted {selected?.id === sale.id ? 'bg-accent!' : ''}"
                 onclick={() => open(sale)}
               >
-                <td>
-                  <button class={["font-medium", sale.voided_at && "text-muted line-through"]}>
+                <Table.Cell>
+                  <button class={["font-medium", sale.voided_at && "text-muted-foreground line-through"]}>
                     {sale.receipt_no}
                   </button>
-                </td>
-                <td class="whitespace-nowrap text-muted">{date(sale.created_at)}</td>
-                <td class="text-muted">{time(sale.created_at)}</td>
-                <td>{sale.voided_at ? "ยกเลิกแล้ว" : paidWith(sale)}</td>
-                <td
-                  class={["num font-semibold", sale.voided_at && "text-muted line-through"]}>{baht(sale.total)}</td>
-              </tr>
+                </Table.Cell>
+                <Table.Cell class="whitespace-nowrap text-muted-foreground">{date(sale.created_at)}</Table.Cell>
+                <Table.Cell class="text-muted-foreground">{time(sale.created_at)}</Table.Cell>
+                <Table.Cell>{sale.voided_at ? "ยกเลิกแล้ว" : paidWith(sale)}</Table.Cell>
+                <Table.Cell
+                  class={["text-right whitespace-nowrap font-semibold", sale.voided_at && "text-muted-foreground line-through"]}>{baht(sale.total)}</Table.Cell>
+              </Table.Row>
             {/each}
-          </tbody>
-        </table>
+          </Table.Body>
+        </Table.Root>
         {#if sales.length === 1000}
-          <p class="p-4 text-center text-muted">แสดง 1,000 บิลล่าสุด เลือกช่วงให้แคบลงเพื่อดูบิลที่เหลือ</p>
+          <p class="p-4 text-center text-muted-foreground">แสดง 1,000 บิลล่าสุด เลือกช่วงให้แคบลงเพื่อดูบิลที่เหลือ</p>
         {/if}
       {/if}
-    </div>
+    </Card.Root>
   </section>
 
-  <aside class="flex w-[23rem] shrink-0 flex-col border-l border-line bg-panel" aria-label="รายละเอียดบิล">
+  <aside class="flex w-[23rem] shrink-0 flex-col border-l border-border bg-card" aria-label="รายละเอียดบิล">
     {#if selected && shop.settings}
-      <div class="min-h-0 flex-1 overflow-y-auto bg-bg p-5">
+      <div class="min-h-0 flex-1 overflow-y-auto bg-background p-5">
         <div class="mx-auto w-fit shadow-md">
           <Receipt sale={selected} settings={shop.settings} />
         </div>
         {#if selected.voided_at}
-          <p class="mt-4 text-center text-muted">เหตุผลที่ยกเลิก: {selected.void_reason}</p>
+          <p class="mt-4 text-center text-muted-foreground">เหตุผลที่ยกเลิก: {selected.void_reason}</p>
         {/if}
       </div>
-      <div class={["grid gap-3 border-t border-line p-5", !selected.voided_at && "grid-cols-2"]}>
+      <div class={["grid gap-3 border-t border-border p-5", !selected.voided_at && "grid-cols-2"]}>
         {#if !selected.voided_at}
-          <button
-            class="btn btn-danger"
+          <Button variant="destructive"
             onclick={() => {
               reason = error = "";
               voiding = true;
-            }}>ยกเลิกบิล</button
+            }}>ยกเลิกบิล</Button
           >
         {/if}
-        <button class="btn btn-primary" onclick={() => (shop.printing = selected)}>
+        <Button onclick={() => (shop.printing = selected)}>
           <Icon name="print" />พิมพ์ซ้ำ
-        </button>
+        </Button>
       </div>
     {:else}
-      <p class="m-auto text-muted">เลือกบิลเพื่อดูใบเสร็จ หรือคืนสินค้า</p>
+      <p class="m-auto text-muted-foreground">เลือกบิลเพื่อดูใบเสร็จ หรือคืนสินค้า</p>
     {/if}
   </aside>
 </div>
@@ -134,19 +139,19 @@
         ยอด {baht(selected.total)} บาทจะไม่นับเป็นยอดขาย และสินค้าในบิลจะกลับเข้าสต็อก ยกเลิกแล้วย้อนกลับไม่ได้
         {#if selected.customer_name}ยอดค้างของ {selected.customer_name} จะลดลงเท่ากัน{/if}
       </p>
-      <label class="label mt-4" for="reason">เหตุผล</label>
-      <input id="reason" class="field" bind:value={reason} data-autofocus autocomplete="off" />
+      <Label class="mb-2 mt-4" for="reason">เหตุผล</Label>
+      <Input id="reason" bind:value={reason} data-autofocus autocomplete="off" />
       <div class="mt-2 flex flex-wrap gap-2">
         {#each reasons as text (text)}
-          <button type="button" class="chip" aria-pressed={reason === text} onclick={() => (reason = text)}
-            >{text}</button
+          <Toggle variant="outline" bind:pressed={() => reason === text, () => (reason = text)}
+            >{text}</Toggle
           >
         {/each}
       </div>
-      {#if error}<p class="mt-4 rounded-lg bg-danger-soft px-4 py-3 text-danger" role="alert">{error}</p>{/if}
+      {#if error}<p class="mt-4 rounded-lg bg-destructive/10 px-4 py-3 text-destructive" role="alert">{error}</p>{/if}
       <div class="mt-6 grid grid-cols-2 gap-3">
-        <button type="button" class="btn" onclick={() => (voiding = false)}>เก็บบิลไว้</button>
-        <button class="btn btn-danger" disabled={!reason.trim()}>ยกเลิกบิลนี้</button>
+        <Button variant="outline" onclick={() => (voiding = false)}>เก็บบิลไว้</Button>
+        <Button type="submit" variant="destructive" disabled={!reason.trim()}>ยกเลิกบิลนี้</Button>
       </div>
     </form>
   </Modal>

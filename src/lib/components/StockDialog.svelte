@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { Button } from "$lib/components/ui/button";
+  import { Toggle } from "$lib/components/ui/toggle";
+  import { Input } from "$lib/components/ui/input";
+  import { Label } from "$lib/components/ui/label";
   import { api, type Product } from "../api";
   import { baht, qty } from "../format";
   import { inPacks, shop } from "../store.svelte";
@@ -61,23 +65,23 @@
 
 <Modal title={mode === "receive" ? "รับของเข้า" : "ปรับยอดให้ตรงของจริง"} width="28rem" {onclose}>
   <form onsubmit={save}>
-    <div class="rounded-xl bg-sunken px-4 py-3">
+    <div class="rounded-xl bg-muted px-4 py-3">
       <div class="font-semibold">{product.name}</div>
-      <div class="text-muted">
+      <div class="text-muted-foreground">
         ในระบบมี {qty(product.stock)} {product.unit}{inPacks(product) && ` (${inPacks(product)})`}, ทุนเฉลี่ย {baht(product.cost)} บาท
       </div>
     </div>
     {#if mode === "receive" && product.pack}
       <div class="mt-4 flex gap-2" role="group" aria-label="รับเข้าเป็น">
-        <button type="button" class="chip" aria-pressed={asPack} onclick={() => receiveAs(true)}>
+        <Toggle variant="outline" bind:pressed={() => asPack, () => receiveAs(true)}>
           {product.pack.unit} ({product.pack.size} {product.unit})
-        </button>
-        <button type="button" class="chip" aria-pressed={!asPack} onclick={() => receiveAs(false)}>{product.unit}</button>
+        </Toggle>
+        <Toggle variant="outline" bind:pressed={() => !asPack, () => receiveAs(false)}>{product.unit}</Toggle>
       </div>
     {/if}
     <div class={["mt-4 grid gap-4", mode === "receive" && "grid-cols-2"]}>
       <div>
-        <label class="label" for="s-amount">{mode === "receive" ? "รับเข้ากี่" : "นับได้จริงกี่"}{mode === "adjust" && product.pack ? product.pack.unit : unit}</label>
+        <Label class="mb-2" for="s-amount">{mode === "receive" ? "รับเข้ากี่" : "นับได้จริงกี่"}{mode === "adjust" && product.pack ? product.pack.unit : unit}</Label>
         {#if mode === "adjust" && product.pack}
           <PackAmount
             id="s-amount"
@@ -100,22 +104,21 @@
       </div>
       {#if mode === "receive"}
         <div>
-          <label class="label" for="s-cost">ทุนต่อ{unit} ล็อตนี้</label>
+          <Label class="mb-2" for="s-cost">ทุนต่อ{unit} ล็อตนี้</Label>
           <NumberField id="s-cost" bind:value={cost} suffix="บาท" class="text-xl" />
         </div>
       {/if}
     </div>
     {#if pack && amount && cost !== null}
-      <p class="mt-3 rounded-lg bg-accent-soft px-4 py-2.5 text-accent" aria-live="polite">
+      <p class="mt-3 rounded-lg bg-accent px-4 py-2.5 text-primary" aria-live="polite">
         เข้าสต็อก <b>{qty(amount * pack.size)} {product.unit}</b> ทุน{product.unit}ละ
         <b>{baht(Math.round(cost / pack.size))} บาท</b>
       </p>
     {/if}
     <div class="mt-4">
-      <label class="label" for="s-note">{mode === "receive" ? "หมายเหตุ (ไม่ใส่ก็ได้)" : "เหตุผล"}</label>
-      <input
+      <Label class="mb-2" for="s-note">{mode === "receive" ? "หมายเหตุ (ไม่ใส่ก็ได้)" : "เหตุผล"}</Label>
+      <Input
         id="s-note"
-        class="field"
         bind:value={note}
         placeholder={mode === "receive" ? "เช่น ชื่อร้านส่ง เลขที่บิล" : ""}
         autocomplete="off"
@@ -123,21 +126,21 @@
       {#if mode === "adjust"}
         <div class="mt-2 flex flex-wrap gap-2">
           {#each reasons as reason (reason)}
-            <button type="button" class="chip" aria-pressed={note === reason} onclick={() => (note = reason)}
-              >{reason}</button
+            <Toggle variant="outline" bind:pressed={() => note === reason, () => (note = reason)}
+              >{reason}</Toggle
             >
           {/each}
         </div>
       {/if}
     </div>
     {#if mode === "adjust" && difference}
-      <p class={["mt-4", difference < 0 ? "text-danger" : "text-accent"]}>
+      <p class={["mt-4", difference < 0 ? "text-destructive" : "text-primary"]}>
         {difference > 0 ? "เพิ่มขึ้น" : "ลดลง"}
         {qty(Math.abs(difference))}
         {product.unit}
       </p>
     {/if}
-    {#if error}<p class="mt-4 rounded-lg bg-danger-soft px-4 py-3 text-danger" role="alert">{error}</p>{/if}
-    <button class="btn btn-primary mt-5 w-full" disabled={busy}>บันทึก</button>
+    {#if error}<p class="mt-4 rounded-lg bg-destructive/10 px-4 py-3 text-destructive" role="alert">{error}</p>{/if}
+    <Button type="submit" class="mt-5 w-full" disabled={busy}>บันทึก</Button>
   </form>
 </Modal>

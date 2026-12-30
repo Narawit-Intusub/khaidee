@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { Toggle } from "$lib/components/ui/toggle";
   import { isoDay } from "../format";
+  import DatePicker from "./DatePicker.svelte";
 
   let { from = $bindable(), to = $bindable() }: { from: string; to: string } = $props();
 
@@ -16,25 +18,14 @@
 
 <div class="flex flex-wrap items-center gap-2">
   {#each presets as preset (preset.label)}
-    <button class="chip" aria-pressed={preset === chosen} onclick={() => ([from, to] = [preset.from, preset.to])}>
+    <Toggle variant="outline" bind:pressed={() => preset === chosen, () => ([from, to] = [preset.from, preset.to])}>
       {preset.label}
-    </button>
+    </Toggle>
   {/each}
-  <input
-    type="date"
-    class="field w-40"
-    aria-label="ตั้งแต่วันที่"
-    value={from}
-    max={to}
-    onchange={(e) => e.currentTarget.value && (from = e.currentTarget.value)}
-  />
-  <span class="text-muted">ถึง</span>
-  <input
-    type="date"
-    class="field w-40"
-    aria-label="ถึงวันที่"
-    value={to}
-    min={from}
-    onchange={(e) => e.currentTarget.value && (to = e.currentTarget.value)}
-  />
+  <div class="flex items-center gap-2">
+    <!-- เลือกจนช่วงกลับด้าน ให้อีกฝั่งขยับตามมาเป็นวันเดียวกัน -->
+    <DatePicker label="ตั้งแต่วันที่" value={from} onpick={(day) => ([from, to] = [day, day > to ? day : to])} />
+    <span class="text-muted-foreground">ถึง</span>
+    <DatePicker label="ถึงวันที่" value={to} onpick={(day) => ([from, to] = [day < from ? day : from, day])} />
+  </div>
 </div>

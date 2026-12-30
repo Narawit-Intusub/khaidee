@@ -1,9 +1,15 @@
 <script lang="ts">
+  import { Checkbox } from "$lib/components/ui/checkbox";
+  import { Button } from "$lib/components/ui/button";
+  import { Input } from "$lib/components/ui/input";
+  import { Label } from "$lib/components/ui/label";
   import { api, type Product } from "../api";
   import { baht, qty } from "../format";
   import { shop } from "../store.svelte";
   import Modal from "./Modal.svelte";
+  import { barcodeText, only } from "../typing";
   import NumberField from "./NumberField.svelte";
+  import SuggestField from "./SuggestField.svelte";
   import PackAmount from "./PackAmount.svelte";
 
   let {
@@ -125,7 +131,7 @@
     aria-live="polite"
     class={[
       "col-span-6 flex min-h-13 flex-wrap items-baseline gap-x-3 rounded-lg px-4 py-3",
-      !profit ? "bg-sunken text-muted" : profit < 0 ? "bg-danger-soft text-danger" : "bg-accent-soft text-accent",
+      !profit ? "bg-muted text-muted-foreground" : profit < 0 ? "bg-destructive/10 text-destructive" : "bg-accent text-primary",
     ]}
   >
     {#if profit === null}
@@ -150,92 +156,75 @@
   <form onsubmit={save}>
     <div class="grid grid-cols-6 gap-x-4 gap-y-4">
       <div class="col-span-6">
-        <label class="label" for="p-name">ชื่อสินค้า</label>
-        <input id="p-name" class="field text-lg" bind:value={form.name} data-autofocus autocomplete="off" />
+        <Label class="mb-2" for="p-name">ชื่อสินค้า</Label>
+        <Input id="p-name" class="text-lg" bind:value={form.name} data-autofocus autocomplete="off" />
       </div>
       <div class="col-span-3">
-        <label class="label" for="p-barcode">บาร์โค้ด (ไม่มีก็ได้)</label>
-        <input
+        <Label class="mb-2" for="p-barcode">บาร์โค้ด (ไม่มีก็ได้)</Label>
+        <Input
           id="p-barcode"
-          class="field"
+          {@attach only(barcodeText)}
           bind:value={form.barcode}
           placeholder="ยิงบาร์โค้ดหรือพิมพ์"
           autocomplete="off"
         />
       </div>
       <div class="col-span-3">
-        <label class="label" for="p-category">หมวด</label>
-        <input
+        <Label class="mb-2" for="p-category">หมวด</Label>
+        <SuggestField
           id="p-category"
-          class="field"
           bind:value={form.category}
-          list="categories"
+          options={shop.categories}
           placeholder="เลือกหรือพิมพ์หมวดใหม่"
-          autocomplete="off"
         />
-        <datalist id="categories">
-          {#each shop.categories as category (category)}<option value={category}></option>{/each}
-        </datalist>
       </div>
       <div class="col-span-2">
-        <label class="label" for="p-cost">ราคาทุน{hasPack ? `ต่อ${unitName}` : ""}</label>
+        <Label class="mb-2" for="p-cost">ราคาทุน{hasPack ? `ต่อ${unitName}` : ""}</Label>
         <NumberField id="p-cost" bind:value={form.cost} suffix="บาท" onvalue={() => (packCost = null)} />
       </div>
       <div class="col-span-2">
-        <label class="label" for="p-price">ราคาขาย{hasPack ? `ต่อ${unitName}` : ""}</label>
+        <Label class="mb-2" for="p-price">ราคาขาย{hasPack ? `ต่อ${unitName}` : ""}</Label>
         <NumberField id="p-price" bind:value={form.price} suffix="บาท" />
       </div>
       <div class="col-span-2">
-        <label class="label" for="p-unit">หน่วยนับ</label>
-        <input id="p-unit" class="field" bind:value={form.unit} list="units" autocomplete="off" />
-        <datalist id="units">
-          {#each units as unit (unit)}<option value={unit}></option>{/each}
-        </datalist>
+        <Label class="mb-2" for="p-unit">หน่วยนับ</Label>
+        <SuggestField id="p-unit" bind:value={form.unit} options={units} />
       </div>
       {@render margin("p-profit", unitName, form.price, form.cost, "ใส่ราคาทุนและราคาขาย แล้วจะบอกว่ากำไรหรือขาดทุนเท่าไร")}
       <label class="col-span-6 flex items-center gap-3">
-        <input
-          id="p-has-pack"
-          type="checkbox"
-          class="size-5 accent-accent"
-          bind:checked={hasPack}
-          onchange={() => (packCost = null)}
-        />
+        <Checkbox id="p-has-pack" bind:checked={hasPack} onCheckedChange={() => (packCost = null)} />
         ซื้อเข้าหรือขายเป็นกล่อง แพ็ก ลัง
       </label>
       {#if hasPack}
-        <div class="col-span-6 grid grid-cols-6 gap-4 rounded-xl border border-line p-4">
+        <div class="col-span-6 grid grid-cols-6 gap-4 rounded-xl border border-border p-4">
           <div class="col-span-2">
-            <label class="label" for="p-pack-unit">เรียกว่า</label>
-            <input id="p-pack-unit" class="field" bind:value={pack.unit} list="pack-units" autocomplete="off" />
-            <datalist id="pack-units">
-              {#each packUnits as unit (unit)}<option value={unit}></option>{/each}
-            </datalist>
+            <Label class="mb-2" for="p-pack-unit">เรียกว่า</Label>
+            <SuggestField id="p-pack-unit" bind:value={pack.unit} options={packUnits} />
           </div>
           <div class="col-span-2">
-            <label class="label" for="p-pack-size">1 {packName}มีกี่{unitName}</label>
+            <Label class="mb-2" for="p-pack-size">1 {packName}มีกี่{unitName}</Label>
             <NumberField id="p-pack-size" bind:value={pack.size} digits={0} suffix={unitName} onvalue={spreadPackCost} />
           </div>
           <div class="col-span-2">
             {#if product}
-              <span class="label">ทุนต่อ{packName}</span>
-              <p class="flex min-h-11 items-center justify-end px-3 text-muted">
+              <span class="mb-2 block text-sm leading-none font-medium">ทุนต่อ{packName}</span>
+              <p class="flex min-h-11 items-center justify-end px-3 text-muted-foreground">
                 {fullPackCost === null ? "-" : `${baht(fullPackCost)} บาท`}
               </p>
             {:else}
-              <label class="label" for="p-pack-cost">ซื้อมา{packName}ละ</label>
+              <Label class="mb-2" for="p-pack-cost">ซื้อมา{packName}ละ</Label>
               <NumberField id="p-pack-cost" bind:value={packCost} suffix="บาท" onvalue={spreadPackCost} />
             {/if}
           </div>
           <div class="col-span-3">
-            <label class="label" for="p-pack-price">ราคาขายต่อ{packName}</label>
+            <Label class="mb-2" for="p-pack-price">ราคาขายต่อ{packName}</Label>
             <NumberField id="p-pack-price" bind:value={pack.price} suffix="บาท" placeholder="ไม่ใส่ = ไม่ขายยก{packName}" />
           </div>
           <div class="col-span-3">
-            <label class="label" for="p-pack-barcode">บาร์โค้ดของ{packName} (ไม่มีก็ได้)</label>
-            <input
+            <Label class="mb-2" for="p-pack-barcode">บาร์โค้ดของ{packName} (ไม่มีก็ได้)</Label>
+            <Input
               id="p-pack-barcode"
-              class="field"
+              {@attach only(barcodeText)}
               bind:value={pack.barcode}
               placeholder="คลิกช่องนี้แล้วยิง"
               autocomplete="off"
@@ -248,40 +237,40 @@
       {/if}
       {#if !product}
         <div class="col-span-3">
-          <label class="label" for="p-stock">มีของอยู่ตอนนี้</label>
+          <Label class="mb-2" for="p-stock">มีของอยู่ตอนนี้</Label>
           {#if hasPack}
             <PackAmount id="p-stock" bind:value={initialStock} size={pack.size} packUnit={packName} unit={unitName} />
-            {#if initialStock}<p class="hint">รวม {qty(initialStock)} {unitName}</p>{/if}
+            {#if initialStock}<p class="mt-1 text-sm text-muted-foreground">รวม {qty(initialStock)} {unitName}</p>{/if}
           {:else}
             <NumberField id="p-stock" bind:value={initialStock} digits={3} suffix={form.unit} />
           {/if}
         </div>
       {/if}
       <div class="col-span-3">
-        <label class="label" for="p-low">เตือนเมื่อเหลือไม่เกิน</label>
+        <Label class="mb-2" for="p-low">เตือนเมื่อเหลือไม่เกิน</Label>
         <NumberField id="p-low" bind:value={form.low_stock} digits={3} suffix={form.unit} />
       </div>
       <label class="col-span-6 flex items-center gap-3">
-        <input type="checkbox" class="size-5 accent-accent" bind:checked={form.fractional} />
+        <Checkbox bind:checked={form.fractional} />
         ขายเป็นเศษส่วนได้ เช่น ของชั่งกิโล 0.75 กก.
       </label>
     </div>
 
     {#if shop.settings?.vat_mode !== "none"}
-      <p class="hint">ร้านจด VAT ให้ใส่ราคาทุนแบบไม่รวม VAT กำไรในรายงานจึงจะถูกต้อง</p>
+      <p class="mt-1 text-sm text-muted-foreground">ร้านจด VAT ให้ใส่ราคาทุนแบบไม่รวม VAT กำไรในรายงานจึงจะถูกต้อง</p>
     {/if}
     <!-- ฟอร์มยาวได้ ปุ่มบันทึกและข้อความผิดพลาดต้องเห็นเสมอ -->
-    <div class="sticky bottom-0 -mx-6 mt-5 -mb-6 border-t border-line bg-panel px-6 py-4">
-    {#if error}<p class="mb-3 rounded-lg bg-danger-soft px-4 py-3 text-danger" role="alert">{error}</p>{/if}
+    <div class="sticky bottom-0 -mx-6 mt-5 -mb-6 border-t border-border bg-popover px-6 py-4">
+    {#if error}<p class="mb-3 rounded-lg bg-destructive/10 px-4 py-3 text-destructive" role="alert">{error}</p>{/if}
     <div class="flex justify-between gap-3">
       {#if product}
-        <button type="button" class={["btn", product.active && "btn-danger"]} onclick={toggleActive}>
+        <Button variant={product.active ? "destructive" : "outline"} onclick={toggleActive}>
           {product.active ? "เลิกขาย" : "กลับมาขาย"}
-        </button>
+        </Button>
       {:else}<span></span>{/if}
       <div class="flex gap-3">
-        <button type="button" class="btn" onclick={onclose}>ปิด</button>
-        <button class="btn btn-primary min-w-32" disabled={busy}>บันทึก</button>
+        <Button variant="outline" onclick={onclose}>ปิด</Button>
+        <Button type="submit" class="min-w-32" disabled={busy}>บันทึก</Button>
       </div>
     </div>
     </div>

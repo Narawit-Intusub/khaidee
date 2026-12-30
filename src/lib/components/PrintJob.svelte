@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { shop } from "../store.svelte";
+  import MonthSheet from "./MonthSheet.svelte";
   import Receipt from "./Receipt.svelte";
 
   $effect(() => {
@@ -19,5 +20,7 @@
 <div id="print-root" aria-hidden="true">
   {#if shop.printing && shop.settings}
     <Receipt sale={shop.printing} settings={shop.settings} />
+  {:else if shop.sheet && shop.settings}
+    <MonthSheet {...shop.sheet} settings={shop.settings} />
   {/if}
 </div>

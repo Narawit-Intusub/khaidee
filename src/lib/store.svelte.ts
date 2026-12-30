@@ -6,6 +6,7 @@ import {
   type Product,
   type Quote,
   type QuoteLine,
+  type Report,
   type Sale,
   type Settings,
 } from "./api";
@@ -21,7 +22,13 @@ class Shop {
   settings = $state.raw<Settings | null>(null);
   /** บิลที่กำลังส่งไปพิมพ์ */
   printing = $state.raw<Sale | null>(null);
+  /** สรุปรายเดือนที่กำลังบันทึกเป็น PDF */
+  sheet = $state.raw<{ from: string; to: string; report: Report } | null>(null);
   lastBackup = $state<string | null>(null);
+  /** กำลังใช้ร้านตัวอย่าง ไม่ใช่ข้อมูลร้านจริง */
+  demo = $state(false);
+  /** กำลังสลับระหว่างร้านจริงกับร้านตัวอย่าง */
+  switching = $state(false);
   toasts = $state<{ id: number; text: string; bad: boolean }[]>([]);
   #nextToast = 0;
 
@@ -43,11 +50,30 @@ class Shop {
     this.products = products;
     this.customers = customers;
     this.lastBackup = info.last_backup;
+    this.demo = info.demo;
   }
 
   async load() {
     this.settings = await api.settings();
     await this.reload();
+  }
+
+  async switchShop(demo: boolean) {
+    if (this.switching) return;
+    if (demo && till.lines.length > 0) return this.toast("ยังมีบิลค้างอยู่ บันทึกหรือลบรายการก่อน", true);
+    this.switching = true;
+    try {
+      await (demo ? api.startDemo() : api.leaveDemo());
+      till.clear();
+      till.finished = null;
+      await this.load();
+      this.screen = "sell";
+      this.toast(demo ? "เปิดร้านตัวอย่างแล้ว ลองได้เต็มที่" : "กลับมาที่ร้านจริงแล้ว");
+    } catch (error) {
+      this.toast(String(error), true);
+    } finally {
+      this.switching = false;
+    }
   }
 
   /** บาร์โค้ดอาจเป็นของชิ้นหรือของทั้งกล่อง */

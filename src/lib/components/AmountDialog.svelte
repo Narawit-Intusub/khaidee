@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Button } from "$lib/components/ui/button";
+  import { Label } from "$lib/components/ui/label";
   import { baht } from "../format";
   import Modal from "./Modal.svelte";
   import NumberField from "./NumberField.svelte";
@@ -45,23 +47,21 @@
 
 <Modal {title} width="24rem" {onclose}>
   <form onsubmit={submit}>
-    <label class="label" for="amount">{label}</label>
+    <Label class="mb-2" for="amount">{label}</Label>
     <NumberField id="amount" bind:value {digits} {suffix} class="text-2xl font-semibold" data-autofocus />
     {#if percentOf !== undefined}
       <div class="mt-3 flex flex-wrap gap-2">
         {#each [5, 10, 15, 20] as percent (percent)}
-          <button
-            type="button"
-            class="chip"
-            onclick={() => (value = Math.round((percentOf * percent) / 100))}>{percent}%</button
+          <Button variant="outline" size="sm"
+            onclick={() => (value = Math.round((percentOf * percent) / 100))}>{percent}%</Button
           >
         {/each}
-        <button type="button" class="chip" onclick={() => (value = 0)}>ไม่ลด</button>
+        <Button variant="outline" size="sm" onclick={() => (value = 0)}>ไม่ลด</Button>
       </div>
       {#if result !== null && result > percentOf}
-        <p class="mt-2 text-sm text-danger">ลดได้ไม่เกิน {baht(percentOf)} บาท</p>
+        <p class="mt-2 text-sm text-destructive">ลดได้ไม่เกิน {baht(percentOf)} บาท</p>
       {/if}
     {/if}
-    <button class="btn btn-primary mt-5 w-full" disabled={!valid}>ตกลง</button>
+    <Button type="submit" class="mt-5 w-full" disabled={!valid}>ตกลง</Button>
   </form>
 </Modal>
