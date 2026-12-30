@@ -1,0 +1,10 @@
+node_modules/
+dist/
+target/
+dev-data/
+*.log
+.svelte-kit/
+src-tauri/gen/
+installer/
+# ที่เก็บไฟล์ build ของแต่ละเครื่อง
+.cargo/

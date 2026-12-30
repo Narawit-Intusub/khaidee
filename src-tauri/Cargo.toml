@@ -1,0 +1,16 @@
+[package]
+name = "khaidee"
+description = "ขายดี โปรแกรมคลังสินค้าและคิดเงินหน้าร้าน"
+version.workspace = true
+edition.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+chrono = "0.4.46"
+pos-core = { path = "../crates/pos-core" }
+serde = { version = "1.0.230", features = ["derive"] }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
