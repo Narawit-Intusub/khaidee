@@ -8,6 +8,7 @@ use pos_core::reports::Report;
 use pos_core::sales::{Cart, PayMethod, Quote, Sale};
 use pos_core::settings::Settings;
 use pos_core::stock::{Movement, StockSummary};
+use pos_core::vat::VAT_RATE_BP;
 use pos_core::{Store, promptpay};
 use serde::Serialize;
 use std::path::Path;
@@ -201,6 +202,8 @@ pub struct DataInfo {
     last_backup: Option<String>,
     /// กำลังเปิดร้านตัวอย่างอยู่
     demo: bool,
+    /// หน้าจอใช้ค่านี้คิดกำไรก่อนบันทึก จะได้ตรงกับรายงานเสมอ
+    vat_rate_bp: i64,
 }
 
 #[tauri::command]
@@ -211,6 +214,7 @@ pub fn data_info(state: State<AppState>, home: State<Home>) -> DataInfo {
         backup_dir: store.backup_dir().display().to_string(),
         last_backup: store.last_backup(),
         demo: store.data_dir() != home.0,
+        vat_rate_bp: VAT_RATE_BP,
     }
 }
 

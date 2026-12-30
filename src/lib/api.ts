@@ -169,6 +169,8 @@ export interface DataInfo {
   backup_dir: string;
   last_backup: string | null;
   demo: boolean;
+  /** 700 = 7% */
+  vat_rate_bp: number;
 }
 
 export const api = {

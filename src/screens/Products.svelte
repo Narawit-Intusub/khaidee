@@ -9,23 +9,17 @@
   import ProductDialog from "../lib/components/ProductDialog.svelte";
   import { baht, qty } from "../lib/format";
   import { onScan } from "../lib/scanner";
+  import { matchProduct } from "../lib/search";
   import { inPacks, isLow, shop } from "../lib/store.svelte";
 
   let search = $state("");
   let showInactive = $state(false);
   let editing = $state.raw<{ product: Product | null; barcode: string } | null>(null);
 
-  const text = $derived(search.trim().toLowerCase());
+  const matches = $derived(matchProduct(search, { category: true }));
   const inactiveCount = $derived(shop.products.length - shop.active.length);
   const found = $derived(
-    shop.products.filter(
-      (p) =>
-        p.active !== showInactive &&
-        (p.name.toLowerCase().includes(text) ||
-          p.barcode?.includes(text) ||
-          p.pack?.barcode?.includes(text) ||
-          p.category?.toLowerCase().includes(text)),
-    ),
+    shop.products.filter((p) => p.active !== showInactive && matches(p)),
   );
 
   $effect(() => onScan((code) => (editing = { product: shop.byBarcode(code)?.product ?? null, barcode: code })));

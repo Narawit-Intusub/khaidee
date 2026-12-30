@@ -5,6 +5,7 @@
   import { Label } from "$lib/components/ui/label";
   import { api, type Product } from "../api";
   import { baht, qty } from "../format";
+  import { packCostOf, pieceCostOf, piecesIn } from "../pack";
   import { inPacks, shop } from "../store.svelte";
   import Modal from "./Modal.svelte";
   import NumberField from "./NumberField.svelte";
@@ -26,7 +27,7 @@
   const pack = $derived(asPack ? product.pack : null);
   const unit = $derived(pack?.unit ?? product.unit);
   // svelte-ignore state_referenced_locally
-  let cost = $state<number | null>(product.cost * (pack?.size ?? 1));
+  let cost = $state<number | null>(packCostOf(product.cost, pack?.size ?? 1));
   let note = $state("");
   let error = $state("");
   let busy = $state(false);
@@ -36,7 +37,7 @@
   function receiveAs(next: boolean) {
     if (next === asPack || !product.pack) return;
     asPack = next;
-    if (cost !== null) cost = next ? cost * product.pack.size : Math.round(cost / product.pack.size);
+    if (cost !== null) cost = (next ? packCostOf : pieceCostOf)(cost, product.pack.size);
   }
 
   async function save(event: SubmitEvent) {
@@ -111,8 +112,8 @@
     </div>
     {#if pack && amount && cost !== null}
       <p class="mt-3 rounded-lg bg-accent px-4 py-2.5 text-primary" aria-live="polite">
-        เข้าสต็อก <b>{qty(amount * pack.size)} {product.unit}</b> ทุน{product.unit}ละ
-        <b>{baht(Math.round(cost / pack.size))} บาท</b>
+        เข้าสต็อก <b>{qty(piecesIn(amount, pack.size))} {product.unit}</b> ทุน{product.unit}ละ
+        <b>{baht(pieceCostOf(cost, pack.size))} บาท</b>
       </p>
     {/if}
     <div class="mt-4">

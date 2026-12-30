@@ -18,7 +18,7 @@
 
 ขั้นตอน:
 
-1. ดาวน์โหลด `KhaiDee_0.1.0_x64-setup.exe` จากหน้า [Releases](https://github.com/Narawit-Intusub/khaidee/releases) แล้วเปิดไฟล์
+1. ดาวน์โหลด `KhaiDee_0.1.1_x64-setup.exe` จากหน้า [Releases](https://github.com/Narawit-Intusub/khaidee/releases) แล้วเปิดไฟล์
 2. ถ้า Windows ขึ้นหน้าต่างเตือนว่าไม่รู้จักผู้เผยแพร่ เป็นเพราะโปรแกรมยังไม่ได้ลงลายเซ็นดิจิทัล ถ้าแน่ใจว่าได้ไฟล์มาจากเจ้าของโปรเจคหรือสร้างเอง กด "ข้อมูลเพิ่มเติม" แล้ว "เรียกใช้ต่อไป"
 3. กดถัดไปจนจบ แล้วเปิด **KhaiDee** จากเมนู Start
 
@@ -48,7 +48,7 @@ npm ci
 npm run tauri build
 ```
 
-ได้ไฟล์ที่ `target\release\bundle\nsis\KhaiDee_0.1.0_x64-setup.exe` นำไปติดตั้งเครื่องอื่นได้ โดยเครื่องนั้นไม่ต้องลงเครื่องมือข้างบน
+ได้ไฟล์ที่ `target\release\bundle\nsis\KhaiDee_0.1.1_x64-setup.exe` นำไปติดตั้งเครื่องอื่นได้ โดยเครื่องนั้นไม่ต้องลงเครื่องมือข้างบน
 
 ## เริ่มใช้งาน
 

@@ -5,6 +5,7 @@
   import { Label } from "$lib/components/ui/label";
   import { api, type Product } from "../api";
   import { baht, qty } from "../format";
+  import { packCostOf, pieceCostOf } from "../pack";
   import { shop } from "../store.svelte";
   import Modal from "./Modal.svelte";
   import { barcodeText, only } from "../typing";
@@ -54,17 +55,17 @@
   const packUnits = ["กล่อง", "แพ็ก", "ลัง", "โหล", "ถาด", "กระสอบ"];
   const unitName = $derived(form.unit.trim() || "ชิ้น");
   const packName = $derived(pack.unit.trim() || "กล่อง");
-  const fullPackCost = $derived(packCost ?? (form.cost !== null && pack.size ? form.cost * pack.size : null));
+  const fullPackCost = $derived(packCost ?? (form.cost !== null && pack.size ? packCostOf(form.cost, pack.size) : null));
 
-  /** กำไรต่อหน่วย คิดแบบเดียวกับรายงาน: ถ้าราคาขายรวม VAT 7% ไว้แล้ว ต้องหัก VAT ออกก่อน */
+  /** กำไรต่อหน่วย คิดแบบเดียวกับรายงาน: ถ้าราคาขายรวม VAT ไว้แล้ว ต้องหัก VAT ออกก่อน */
   function profitOf(price: number | null, cost: number | null) {
     if (price === null || cost === null) return null;
-    const vat = shop.settings?.vat_mode === "included" ? Math.round((price * 700) / 10700) : 0;
+    const vat = shop.settings?.vat_mode === "included" ? Math.round((price * shop.vatRateBp) / (10_000 + shop.vatRateBp)) : 0;
     return price - vat - cost;
   }
 
   function spreadPackCost() {
-    if (packCost !== null && pack.size) form.cost = Math.round(packCost / pack.size);
+    if (packCost !== null && pack.size) form.cost = pieceCostOf(packCost, pack.size);
   }
 
   function scanned(code: string) {

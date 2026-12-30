@@ -9,6 +9,7 @@
   import StockDialog from "../lib/components/StockDialog.svelte";
   import { baht, dateTime, qty } from "../lib/format";
   import { onScan } from "../lib/scanner";
+  import { matchProduct } from "../lib/search";
   import { inPacks, isLow, shop } from "../lib/store.svelte";
 
   const kinds = { receive: "รับเข้า", adjust: "ปรับยอด", sale: "ขาย", void: "ยกเลิกบิล" };
@@ -21,11 +22,9 @@
   let summary = $state.raw<StockSummary | null>(null);
   let movements = $state.raw<Movement[]>([]);
 
-  const text = $derived(search.trim().toLowerCase());
+  const matches = $derived(matchProduct(search));
   const found = $derived(
-    shop.active.filter(
-      (p) => (!lowOnly || isLow(p)) && (p.name.toLowerCase().includes(text) || p.barcode?.includes(text) || p.pack?.barcode?.includes(text)),
-    ),
+    shop.active.filter((p) => (!lowOnly || isLow(p)) && matches(p)),
   );
 
   async function load() {

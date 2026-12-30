@@ -10,7 +10,9 @@ import {
   type Sale,
   type Settings,
 } from "./api";
-import { qty } from "./format";
+import { qty, UNIT } from "./format";
+import { piecesIn, splitPacks } from "./pack";
+import { fold } from "./search";
 
 export type Screen = "sell" | "products" | "stock" | "bills" | "debts" | "reports" | "settings";
 
@@ -25,6 +27,8 @@ class Shop {
   /** สรุปรายเดือนที่กำลังบันทึกเป็น PDF */
   sheet = $state.raw<{ from: string; to: string; report: Report } | null>(null);
   lastBackup = $state<string | null>(null);
+  /** อัตรา VAT จาก pos-core เช่น 700 = 7% */
+  vatRateBp = $state(0);
   /** กำลังใช้ร้านตัวอย่าง ไม่ใช่ข้อมูลร้านจริง */
   demo = $state(false);
   /** กำลังสลับระหว่างร้านจริงกับร้านตัวอย่าง */
@@ -51,6 +55,7 @@ class Shop {
     this.customers = customers;
     this.lastBackup = info.last_backup;
     this.demo = info.demo;
+    this.vatRateBp = info.vat_rate_bp;
   }
 
   async load() {
@@ -76,12 +81,19 @@ class Shop {
     }
   }
 
-  /** บาร์โค้ดอาจเป็นของชิ้นหรือของทั้งกล่อง */
-  byBarcode(code: string): { product: Product; pack: boolean } | undefined {
-    for (const product of this.products) {
-      if (product.barcode === code) return { product, pack: false };
-      if (product.pack?.barcode === code) return { product, pack: true };
-    }
+  /**
+   * บาร์โค้ดอาจเป็นของชิ้นหรือของทั้งกล่อง
+   *
+   * `typed`: คนพิมพ์เอง ถ้าไม่มีรหัสที่ตรงทุกตัว ให้ยอมรับที่ต่างกันแค่ตัวพิมพ์เล็กใหญ่
+   */
+  byBarcode(code: string, typed = false): { product: Product; pack: boolean } | undefined {
+    const find = (same: (barcode: string) => boolean) => {
+      for (const product of this.products) {
+        if (product.barcode && same(product.barcode)) return { product, pack: false };
+        if (product.pack?.barcode && same(product.pack.barcode)) return { product, pack: true };
+      }
+    };
+    return find((barcode) => barcode === code) ?? (typed ? find((barcode) => fold(barcode) === fold(code)) : undefined);
   }
 
   toast(text: string, bad = false) {
@@ -94,10 +106,9 @@ class Shop {
 /** ยอดเป็นกล่องกับเศษ เช่น "2 กล่อง 3 ชิ้น" ว่างถ้าไม่มีหน่วยใหญ่หรือไม่ถึงกล่อง */
 export function inPacks(product: Product, amount = product.stock): string {
   const { pack, unit } = product;
-  if (!pack || amount < pack.size * 1000) return "";
-  const packs = Math.floor(amount / (pack.size * 1000));
-  const loose = amount - packs * pack.size * 1000;
-  return `${qty(packs * 1000)} ${pack.unit}` + (loose ? ` ${qty(loose)} ${unit}` : "");
+  if (!pack || amount < piecesIn(UNIT, pack.size)) return "";
+  const { packs, loose } = splitPacks(amount, pack.size);
+  return `${qty(packs)} ${pack.unit}` + (loose ? ` ${qty(loose)} ${unit}` : "");
 }
 
 export const isLow = (p: Product) => p.stock <= p.low_stock;

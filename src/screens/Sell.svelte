@@ -16,7 +16,9 @@
   import ProductDialog from "../lib/components/ProductDialog.svelte";
   import QrDialog from "../lib/components/QrDialog.svelte";
   import { baht, parseScaled, qty } from "../lib/format";
+  import { piecesIn } from "../lib/pack";
   import { onScan } from "../lib/scanner";
+  import { fold, matchProduct } from "../lib/search";
   import { shop, till } from "../lib/store.svelte";
 
   const SHOWN = 60;
@@ -61,18 +63,15 @@
   // พิมพ์ "3*" แล้วยิง = เข้าบิล 3 ชิ้นในครั้งเดียว
   const parts = $derived(/^\s*([\d.๐-๙]+)\s*[*x×]\s*(.*)$/i.exec(entry));
   const times = $derived(parts ? parseScaled(parts[1]!, 3) : null);
-  const text = $derived((parts ? parts[2]! : entry).trim().toLowerCase());
+  const text = $derived((parts ? parts[2]! : entry).trim());
   const listed = $derived(browsing || suggesting);
   const matches = $derived(
     (text === ""
       ? [...shop.active]
       : shop.active
-          .filter(
-            (p) =>
-              p.name.toLowerCase().includes(text) || p.barcode?.startsWith(text) || p.pack?.barcode?.startsWith(text),
-          )
+          .filter(matchProduct(text, { barcodeStart: true }))
           // ชื่อที่ขึ้นต้นตรงกันมาก่อน
-          .sort((a, b) => +b.name.toLowerCase().startsWith(text) - +a.name.toLowerCase().startsWith(text))
+          .sort((a, b) => +fold(b.name).startsWith(fold(text)) - +fold(a.name).startsWith(fold(text)))
     )
       .slice(0, SHOWN)
       .flatMap((product) => (product.pack?.price ? [false, true] : [false]).map((pack) => ({ product, pack }))),
@@ -168,7 +167,7 @@
         if (till.lines.length && entry.trim() === "") focusReceived();
         return;
       }
-      const found = shop.byBarcode(text) ?? matches[picked];
+      const found = shop.byBarcode(text, true) ?? matches[picked];
       if (found?.product.active) put(found.product, found.pack);
       else if (/^\d{4,}$/.test(text)) scan(text);
       else beepBad();
@@ -559,7 +558,7 @@
               <Table.Cell>
                 <span class="text-lg font-semibold">{name}</span>
                 {#if pack && product}
-                  <span class="ml-1 opacity-80">({qty(line.qty * pack.size)} {product.unit})</span>
+                  <span class="ml-1 opacity-80">({qty(piecesIn(line.qty, pack.size))} {product.unit})</span>
                 {/if}
                 {#if quoted?.short && product}
                   <span class={["ml-2 inline-flex items-center gap-1 text-sm", tint("text-warning")]}>

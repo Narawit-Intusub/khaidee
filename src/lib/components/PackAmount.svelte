@@ -1,5 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import { UNIT } from "../format";
+  import { piecesIn, splitPacks } from "../pack";
   import NumberField from "./NumberField.svelte";
 
   let {
@@ -23,14 +25,14 @@
   // ค่าเดิมที่เป็นชิ้นล้วน แสดงเป็นกล่องกับเศษ
   const start = untrack(() => {
     if (value === null) return { packs: null, loose: 0 };
-    const packs = size ? Math.floor(value / (size * 1000)) : 0;
-    return { packs, loose: value - packs * (size ?? 0) * 1000 };
+    const { packs, loose } = size ? splitPacks(value, size) : { packs: 0, loose: value };
+    return { packs: packs / UNIT, loose };
   });
   let packs = $state<number | null>(start.packs);
   let loose = $state<number | null>(start.loose);
 
   $effect(() => {
-    value = packs === null || loose === null || !size ? null : packs * size * 1000 + loose;
+    value = packs === null || loose === null || !size ? null : piecesIn(packs * UNIT, size) + loose;
   });
 </script>
 
