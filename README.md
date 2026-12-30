@@ -7,7 +7,7 @@
 
 ใช้ได้กับ Windows 10 และ 11 แบบ 64 บิต ไม่ต้องใช้สิทธิ์ผู้ดูแลเครื่อง
 
-1. ดาวน์โหลด `KhaiDee_0.1.0_x64-setup.exe` จากหน้า [Releases](https://github.com/Narawit-Intusub/khaidee/releases) (ต้องเข้าสู่ระบบ GitHub ด้วยบัญชีที่มีสิทธิ์) แล้วเปิดไฟล์
+1. ดาวน์โหลด `KhaiDee_0.1.0_x64-setup.exe` จากหน้า [Releases](https://github.com/Narawit-Intusub/khaidee/releases) แล้วเปิดไฟล์
 2. ถ้า Windows ขึ้นหน้าต่างเตือนว่าไม่รู้จักผู้เผยแพร่ เป็นเพราะโปรแกรมยังไม่ได้ลงลายเซ็นดิจิทัล ถ้าแน่ใจว่าได้ไฟล์มาจากเจ้าของโปรเจคหรือสร้างเอง กด "ข้อมูลเพิ่มเติม" แล้ว "เรียกใช้ต่อไป"
 3. กดถัดไปจนจบ แล้วเปิด **KhaiDee** จากเมนู Start
 
@@ -28,7 +28,7 @@ winget install OpenJS.NodeJS.LTS
 winget install Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
 ```
 
-ดาวน์โหลดโค้ดและสร้าง (repo เป็นแบบส่วนตัว ต้องเข้าสู่ระบบ GitHub ด้วยบัญชีที่มีสิทธิ์):
+ดาวน์โหลดโค้ดและสร้าง:
 
 ```powershell
 git clone https://github.com/Narawit-Intusub/khaidee.git
