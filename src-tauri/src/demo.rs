@@ -219,6 +219,7 @@ pub fn fill(store: &mut Store) -> Result<()> {
             price,
             low_stock: low * 1000,
             fractional: unit == "กก.",
+            pack: None,
         };
         products.push(store.create_product(input, stock * 1000, at(14, 0))?);
     }
@@ -235,14 +236,14 @@ pub fn fill(store: &mut Store) -> Result<()> {
             let mut items: Vec<CartItem> = Vec::new();
             for _ in 0..=next(4) {
                 let product = &products[next(products.len() as u64) as usize];
-                if items.iter().any(|item| item.product_id == product.id) {
+                if items.iter().any(|item| item.product_id == Some(product.id)) {
                     continue;
                 }
                 let qty = 1000 * (1 + next(3) as i64);
                 items.push(CartItem {
-                    product_id: product.id,
+                    product_id: Some(product.id),
                     qty,
-                    discount: 0,
+                    ..Default::default()
                 });
             }
             let cart = Cart { items, discount: 0 };

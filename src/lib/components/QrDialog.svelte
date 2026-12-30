@@ -6,9 +6,10 @@
 
   let {
     total,
+    confirmLabel = "เงินเข้าแล้ว บันทึกบิล",
     onconfirm,
     onclose,
-  }: { total: number; /** บันทึกบิล โยนข้อผิดพลาดถ้าไม่สำเร็จ */ onconfirm: () => Promise<void>; onclose: () => void } =
+  }: { total: number; confirmLabel?: string; /** บันทึกบิล โยนข้อผิดพลาดถ้าไม่สำเร็จ */ onconfirm: () => Promise<void>; onclose: () => void } =
     $props();
 
   const id = shop.settings?.promptpay_id ?? "";
@@ -45,6 +46,6 @@
   {#if error}<p class="mt-3 rounded-lg bg-danger-soft px-4 py-3 text-danger" role="alert">{error}</p>{/if}
   <div class="mt-5 grid grid-cols-[auto_1fr] gap-3">
     <button class="btn min-h-14" onclick={onclose}>ยังไม่จ่าย</button>
-    <button class="btn btn-primary min-h-14 text-lg" disabled={busy} onclick={confirm}>เงินเข้าแล้ว บันทึกบิล</button>
+    <button class="btn btn-primary min-h-14 text-lg" disabled={busy} onclick={confirm}>{confirmLabel}</button>
   </div>
 </Modal>

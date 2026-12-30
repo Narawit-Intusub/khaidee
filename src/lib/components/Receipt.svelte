@@ -20,7 +20,7 @@
     {#if settings.address}<div class="whitespace-pre-line">{settings.address}</div>{/if}
     {#if settings.phone}<div>โทร {settings.phone}</div>{/if}
     {#if taxInvoice}<div>เลขประจำตัวผู้เสียภาษี {settings.tax_id}</div>{/if}
-    <div class="mt-1 font-semibold">ใบเสร็จรับเงิน</div>
+    <div class="mt-1 font-semibold">{sale.pay_method === "credit" ? "บิลเซ็นไว้ก่อน" : "ใบเสร็จรับเงิน"}</div>
     {#if taxInvoice}<div class="font-semibold">ใบกำกับภาษีอย่างย่อ</div>{/if}
   </header>
   {#if sale.voided_at}
@@ -53,8 +53,12 @@
   {#if sale.pay_method === "cash"}
     {@render row("เงินสด", baht(sale.received))}
     {@render row("เงินทอน", baht(sale.change))}
-  {:else}
+  {:else if sale.pay_method === "promptpay"}
     {@render row("พร้อมเพย์", baht(sale.total))}
+  {:else}
+    {@render row("ยอดที่เซ็นไว้", baht(sale.total), true)}
+    {@render row("ชื่อ", sale.customer_name ?? "")}
+    <div class="mt-7">ลงชื่อ ....................................</div>
   {/if}
   {#if settings.receipt_footer}
     <div class="mt-3 text-center whitespace-pre-line">{settings.receipt_footer}</div>

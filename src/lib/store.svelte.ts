@@ -1,18 +1,23 @@
 import {
   api,
   type Cart,
+  type Customer,
   type PayMethod,
   type Product,
   type Quote,
+  type QuoteLine,
   type Sale,
   type Settings,
 } from "./api";
+import { qty } from "./format";
 
-export type Screen = "sell" | "products" | "stock" | "bills" | "reports" | "settings";
+export type Screen = "sell" | "products" | "stock" | "bills" | "debts" | "reports" | "settings";
 
 class Shop {
   screen = $state<Screen>("sell");
   products = $state.raw<Product[]>([]);
+  /** คนที่เซ็นไว้ ค้างมากสุดก่อน */
+  customers = $state.raw<Customer[]>([]);
   settings = $state.raw<Settings | null>(null);
   /** บิลที่กำลังส่งไปพิมพ์ */
   printing = $state.raw<Sale | null>(null);
@@ -26,11 +31,17 @@ class Shop {
       a.localeCompare(b, "th"),
     ),
   );
+  owingCount = $derived(this.customers.filter((c) => c.balance > 0).length);
   lowCount = $derived(this.active.filter(isLow).length);
 
   async reload() {
-    const [products, info] = await Promise.all([api.products(), api.dataInfo()]);
+    const [products, customers, info] = await Promise.all([
+      api.products(),
+      api.customers(),
+      api.dataInfo(),
+    ]);
     this.products = products;
+    this.customers = customers;
     this.lastBackup = info.last_backup;
   }
 
@@ -39,8 +50,12 @@ class Shop {
     await this.reload();
   }
 
-  byBarcode(code: string) {
-    return this.products.find((p) => p.barcode === code);
+  /** บาร์โค้ดอาจเป็นของชิ้นหรือของทั้งกล่อง */
+  byBarcode(code: string): { product: Product; pack: boolean } | undefined {
+    for (const product of this.products) {
+      if (product.barcode === code) return { product, pack: false };
+      if (product.pack?.barcode === code) return { product, pack: true };
+    }
   }
 
   toast(text: string, bad = false) {
@@ -50,27 +65,49 @@ class Shop {
   }
 }
 
+/** ยอดเป็นกล่องกับเศษ เช่น "2 กล่อง 3 ชิ้น" ว่างถ้าไม่มีหน่วยใหญ่หรือไม่ถึงกล่อง */
+export function inPacks(product: Product, amount = product.stock): string {
+  const { pack, unit } = product;
+  if (!pack || amount < pack.size * 1000) return "";
+  const packs = Math.floor(amount / (pack.size * 1000));
+  const loose = amount - packs * pack.size * 1000;
+  return `${qty(packs * 1000)} ${pack.unit}` + (loose ? ` ${qty(loose)} ${unit}` : "");
+}
+
 export const isLow = (p: Product) => p.stock <= p.low_stock;
 
 export const shop = new Shop();
 
 export interface CartLine {
-  product_id: number;
+  /** ไม่ซ้ำกันในบิลเดียว */
+  key: string;
+  /** null = ของไม่มีบาร์โค้ดที่ใส่ราคาเอง ชื่อและราคาอยู่ในแถวนี้ */
+  product_id: number | null;
+  /** ขายยกกล่อง qty เป็นจำนวนกล่อง */
+  pack: boolean;
+  name: string;
+  price: number;
   qty: number;
   discount: number;
 }
+
+const lineKey = (id: number, pack: boolean) => (pack ? "k" : "p") + id;
 
 /** บิลที่กำลังขาย ยอดเงินทั้งหมดมาจาก Rust ผ่าน quote */
 class Till {
   lines = $state<CartLine[]>([]);
   quote = $state.raw<Quote | null>(null);
+  /** ยอดของแต่ละแถวจาก quote ล่าสุด */
+  priced = $state.raw(new Map<string, QuoteLine>());
   error = $state("");
   /** แถวที่เลือกอยู่ ปกติคือชิ้นที่เพิ่งยิง */
-  selected = $state<number | null>(null);
+  selected = $state<string | null>(null);
   /** ส่วนลดท้ายบิลตามที่พิมพ์: สตางค์ หรือ 1/100 ของเปอร์เซ็นต์ */
   discountInput = $state<number | null>(null);
   discountUnit = $state<"baht" | "percent">("baht");
   method = $state<PayMethod>("cash");
+  /** คนที่เซ็นบิลนี้ ใช้เมื่อ method เป็น credit */
+  customerId = $state<number | null>(null);
   received = $state<number | null>(null);
   /** บิลที่เพิ่งบันทึก ค้างเงินทอนไว้ให้ดูจนกว่าจะเริ่มบิลถัดไป */
   finished = $state.raw<Sale | null>(null);
@@ -85,46 +122,71 @@ class Till {
     return { items: $state.snapshot(this.lines), discount: this.#discount };
   }
 
-  add(product: Product, qty = 1000) {
+  add(product: Product, qty = 1000, pack = false) {
+    const { id, name, price } = product;
+    this.#put({ key: lineKey(id, pack), product_id: id, pack, name, price, qty });
+  }
+
+  /** ของไม่มีบาร์โค้ด ราคาและชื่อเดียวกันรวมเป็นแถวเดียว */
+  addOpen(price: number, name = "", qty = 1000) {
+    this.#put({ key: `o${price} ${name}`, product_id: null, pack: false, name, price, qty });
+  }
+
+  #put(item: Omit<CartLine, "discount">) {
     if (this.finished) {
       this.finished = null;
       this.received = null;
     }
-    const line = this.lines.find((l) => l.product_id === product.id);
-    if (line) line.qty += qty;
-    else this.lines.push({ product_id: product.id, qty, discount: 0 });
-    this.selected = product.id;
+    const line = this.lines.find((l) => l.key === item.key);
+    if (line) line.qty += item.qty;
+    else this.lines.push({ ...item, discount: 0 });
+    this.selected = item.key;
     this.refresh();
   }
 
-  setQty(id: number, qty: number) {
-    if (qty <= 0) return this.remove(id);
-    const line = this.lines.find((l) => l.product_id === id);
+  setQty(key: string, qty: number) {
+    if (qty <= 0) return this.remove(key);
+    const line = this.lines.find((l) => l.key === key);
     if (line) line.qty = qty;
     this.refresh();
   }
 
-  setLineDiscount(id: number, discount: number) {
-    const line = this.lines.find((l) => l.product_id === id);
+  /** สลับแถวระหว่างขายเป็นชิ้นกับยกกล่อง จำนวนเท่าเดิม ถ้ามีแถวแบบนั้นอยู่แล้วจะรวมกัน */
+  switchPack(key: string) {
+    const line = this.lines.find((l) => l.key === key);
+    if (!line || line.product_id === null) return;
+    const next = lineKey(line.product_id, !line.pack);
+    const whole = Math.max(1000, Math.round(line.qty / 1000) * 1000);
+    const other = this.lines.find((l) => l.key === next);
+    if (other) {
+      other.qty += whole;
+      this.lines = this.lines.filter((l) => l.key !== key);
+    } else Object.assign(line, { key: next, pack: !line.pack, qty: whole, discount: 0 });
+    this.selected = next;
+    this.refresh();
+  }
+
+  setLineDiscount(key: string, discount: number) {
+    const line = this.lines.find((l) => l.key === key);
     if (line) line.discount = discount;
     this.refresh();
   }
 
-  remove(id: number) {
-    const index = this.lines.findIndex((l) => l.product_id === id);
+  remove(key: string) {
+    const index = this.lines.findIndex((l) => l.key === key);
     if (index < 0) return;
     this.lines.splice(index, 1);
     if (this.lines.length === 0) return this.clear();
-    if (this.selected === id) {
-      this.selected = this.lines[Math.min(index, this.lines.length - 1)]!.product_id;
+    if (this.selected === key) {
+      this.selected = this.lines[Math.min(index, this.lines.length - 1)]!.key;
     }
     this.refresh();
   }
 
   move(step: 1 | -1) {
-    const index = this.lines.findIndex((l) => l.product_id === this.selected);
+    const index = this.lines.findIndex((l) => l.key === this.selected);
     const next = this.lines[Math.max(0, Math.min(this.lines.length - 1, index + step))];
-    if (next) this.selected = next.product_id;
+    if (next) this.selected = next.key;
   }
 
   clear() {
@@ -134,6 +196,7 @@ class Till {
     this.discountInput = null;
     this.discountUnit = "baht";
     this.method = "cash";
+    this.customerId = null;
     this.received = null;
     this.refresh();
   }
@@ -175,6 +238,7 @@ class Till {
       const quote = await api.quote({ items, discount });
       if (version !== this.#version) return;
       this.quote = quote;
+      this.priced = new Map(items.map((item, index) => [item.key, quote.lines[index]!]));
       this.#discount = discount;
       this.error = "";
     } catch (error) {

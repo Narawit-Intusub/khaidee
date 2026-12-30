@@ -1,5 +1,6 @@
 use chrono::{NaiveDate, NaiveDateTime};
-use pos_core::products::{Product, ProductInput};
+use pos_core::credit::EntryKind;
+use pos_core::products::{Pack, Product, ProductInput};
 use pos_core::sales::{Cart, CartItem, PayMethod};
 use pos_core::settings::Settings;
 use pos_core::vat::VatMode;
@@ -31,6 +32,7 @@ fn input(name: &str, cost: i64, price: i64) -> ProductInput {
         price,
         low_stock: 0,
         fractional: false,
+        pack: None,
     }
 }
 
@@ -45,9 +47,9 @@ fn cart(items: &[(i64, i64)]) -> Cart {
         items: items
             .iter()
             .map(|&(product_id, n)| CartItem {
-                product_id,
+                product_id: Some(product_id),
                 qty: n * U,
-                discount: 0,
+                ..Default::default()
             })
             .collect(),
         discount: 0,
@@ -70,7 +72,7 @@ fn whole_journey_sell_then_void() {
         .create_product(input("น้ำดื่ม", 500, 1000), 0, at(1, 8))
         .unwrap();
     store
-        .receive_stock(water.id, 10 * U, 500, "", at(1, 9))
+        .receive_stock(water.id, 10 * U, 500, false, "", at(1, 9))
         .unwrap();
 
     let sale = store
@@ -153,7 +155,7 @@ fn average_cost_is_weighted() {
     let (_dir, mut store) = shop();
     let p = add(&mut store, "สบู่", 1000, 2000, 10);
     let p = store
-        .receive_stock(p.id, 30 * U, 1400, "", at(2, 9))
+        .receive_stock(p.id, 30 * U, 1400, false, "", at(2, 9))
         .unwrap();
     assert_eq!((p.stock, p.cost), (40 * U, 1300));
     // ของติดลบแล้วรับเข้า ใช้ทุนล็อตใหม่
@@ -162,7 +164,7 @@ fn average_cost_is_weighted() {
         .create_sale(&cart(&[(q.id, 3)]), PayMethod::Cash, 6000, 6000, at(2, 10))
         .unwrap();
     let q = store
-        .receive_stock(q.id, 5 * U, 1500, "", at(2, 11))
+        .receive_stock(q.id, 5 * U, 1500, false, "", at(2, 11))
         .unwrap();
     assert_eq!((q.stock, q.cost), (3 * U, 1500));
 }
@@ -310,9 +312,9 @@ fn weighed_goods() {
     let pork = store.create_product(pork, 2500, at(1, 8)).unwrap();
     let c = Cart {
         items: vec![CartItem {
-            product_id: pork.id,
+            product_id: Some(pork.id),
             qty: 755,
-            discount: 0,
+            ..Default::default()
         }],
         discount: 0,
     };
@@ -490,4 +492,338 @@ fn promptpay_matches_reference_library() {
         count += 1;
     }
     assert_eq!(count, 6);
+}
+
+fn open_item(name: &str, price: i64, n: i64) -> CartItem {
+    CartItem {
+        name: name.into(),
+        price,
+        qty: n * U,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn open_price_items_sell_without_touching_stock() {
+    let (_dir, mut store) = shop();
+    let water = add(&mut store, "น้ำดื่ม", 500, 1000, 10);
+    let mut mixed = cart(&[(water.id, 1)]);
+    mixed.items.push(open_item("", 500, 3));
+    mixed.items.push(open_item(" น้ำแข็ง ", 1000, 1));
+
+    let quote = store.quote(&mixed).unwrap();
+    assert_eq!(quote.total, 1000 + 1500 + 1000);
+    assert!(quote.lines.iter().all(|l| !l.short));
+    let sale = store
+        .create_sale(&mixed, PayMethod::Cash, 5000, 3500, at(1, 9))
+        .unwrap();
+    let names: Vec<_> = sale.items.iter().map(|i| i.name.as_str()).collect();
+    assert_eq!(names, ["น้ำดื่ม", "สินค้าทั่วไป", "น้ำแข็ง"]);
+    assert_eq!(sale.items[1].product_id, None);
+    assert_eq!(store.movements(None, 10).unwrap().len(), 2);
+
+    let report = store.report("2027-01-01", "2027-01-01").unwrap();
+    assert_eq!(
+        (report.sales, report.cost, report.no_cost),
+        (3500, 500, 2500)
+    );
+    let top: Vec<_> = report
+        .top
+        .iter()
+        .map(|t| (t.name.as_str(), t.amount))
+        .collect();
+    assert_eq!(top.len(), 3);
+    assert_eq!(top[0], ("สินค้าทั่วไป", 1500));
+
+    store.void_sale(sale.id, "คืนของ", at(1, 10)).unwrap();
+    assert_eq!(store.product(water.id).unwrap().stock, 10 * U);
+    let report = store.report("2027-01-01", "2027-01-01").unwrap();
+    assert_eq!((report.sales, report.no_cost), (0, 0));
+}
+
+#[test]
+fn open_price_items_need_a_sane_price_and_quantity() {
+    let (_dir, store) = shop();
+    let quote = |item| {
+        store.quote(&Cart {
+            items: vec![item],
+            discount: 0,
+        })
+    };
+    assert!(quote(open_item("", 0, 1)).is_err());
+    assert!(quote(open_item("", -500, 1)).is_err());
+    assert!(quote(open_item("", 500, 0)).is_err());
+    let mut half = open_item("", 500, 1);
+    half.qty = 500;
+    assert!(quote(half).is_err());
+    // ราคาที่แนบมากับสินค้าที่ลงทะเบียนต้องไม่มีผล
+    let (_dir, mut store) = shop();
+    let water = add(&mut store, "น้ำดื่ม", 500, 1000, 10);
+    let mut cheat = cart(&[(water.id, 1)]);
+    cheat.items[0].price = 1;
+    assert_eq!(store.quote(&cheat).unwrap().total, 1000);
+}
+
+#[test]
+fn data_from_the_first_version_is_upgraded_intact() {
+    let dir = TempDir::new().unwrap();
+    let old = rusqlite::Connection::open(dir.path().join("khaidee.db")).unwrap();
+    old.execute_batch(include_str!("../migrations/001_init.sql"))
+        .unwrap();
+    old.execute_batch(
+        "INSERT INTO products (id, name, unit, cost, price, stock, created_at)
+             VALUES (7, 'น้ำดื่ม', 'ขวด', 500, 1000, 8000, '2027-01-01 08:00:00');
+         INSERT INTO sales VALUES (3, '2027-01-01', 1, '270101-0001', '2027-01-01 09:00:00',
+             2000, 0, 'none', 0, 0, 2000, 1000, 'cash', 2000, 0, NULL, NULL);
+         INSERT INTO sale_items VALUES (5, 3, 7, 'น้ำดื่ม', 'ขวด', 2000, 1000, 500, 0, 2000);
+         PRAGMA application_id = 1262768177; PRAGMA user_version = 1;",
+    )
+    .unwrap();
+    drop(old);
+
+    let mut store = Store::open(dir.path()).unwrap();
+    let sale = store.sale(3).unwrap();
+    assert_eq!(sale.items.len(), 1);
+    assert_eq!(
+        (sale.items[0].product_id, sale.items[0].line_total),
+        (Some(7), 2000)
+    );
+    store.void_sale(3, "ทดสอบ", at(1, 10)).unwrap();
+    assert_eq!(store.product(7).unwrap().stock, 10 * U);
+    let next = Cart {
+        items: vec![open_item("น้ำแข็ง", 500, 1)],
+        discount: 0,
+    };
+    store
+        .create_sale(&next, PayMethod::Cash, 500, 500, at(1, 11))
+        .unwrap();
+}
+
+#[test]
+fn credit_bills_are_owed_until_paid_oldest_first() {
+    let (_dir, mut store) = shop();
+    let p = add(&mut store, "ข้าวสาร", 6000, 10_000, 20);
+    let chai = store.create_customer(" ลุงชัย ", "081", at(1, 8)).unwrap();
+    assert_eq!((chai.name.as_str(), chai.balance), ("ลุงชัย", 0));
+    assert!(store.create_customer("ลุงชัย", "", at(1, 8)).is_err());
+
+    let owe = PayMethod::Credit(chai.id);
+    let first = store
+        .create_sale(&cart(&[(p.id, 1)]), owe, 0, 10_000, at(1, 9))
+        .unwrap();
+    assert_eq!((first.received, first.change), (0, 0));
+    assert_eq!(first.customer_name.as_deref(), Some("ลุงชัย"));
+    store
+        .create_sale(&cart(&[(p.id, 2)]), owe, 0, 20_000, at(2, 9))
+        .unwrap();
+    assert_eq!(store.product(p.id).unwrap().stock, 17 * U);
+    assert_eq!(store.customers().unwrap()[0].balance, 30_000);
+
+    assert!(
+        store
+            .pay_debt(chai.id, 30_001, PayMethod::Cash, at(3, 9))
+            .is_err()
+    );
+    assert!(
+        store
+            .pay_debt(chai.id, 0, PayMethod::Cash, at(3, 9))
+            .is_err()
+    );
+    assert!(store.pay_debt(chai.id, 100, owe, at(3, 9)).is_err());
+    let after = store
+        .pay_debt(chai.id, 12_000, PayMethod::Cash, at(3, 9))
+        .unwrap();
+    assert_eq!(after.balance, 18_000);
+    let ledger = store.ledger(chai.id).unwrap();
+    let view: Vec<_> = ledger.iter().map(|e| (e.kind, e.amount, e.due)).collect();
+    assert_eq!(
+        view,
+        [
+            (EntryKind::Payment, 12_000, 0),
+            (EntryKind::Sale, 20_000, 18_000),
+            (EntryKind::Sale, 10_000, 0)
+        ]
+    );
+    assert!(store.remove_customer(chai.id).is_err());
+
+    // เงินที่มาจ่ายหนี้ไม่ใช่ยอดขายใหม่
+    let sold = store.report("2027-01-01", "2027-01-02").unwrap();
+    assert_eq!((sold.sales, sold.credit, sold.cash), (30_000, 30_000, 0));
+    let paid = store.report("2027-01-03", "2027-01-03").unwrap();
+    assert_eq!((paid.sales, paid.repaid_cash), (0, 12_000));
+
+    store.void_payment(ledger[0].id, at(3, 10)).unwrap();
+    assert!(store.void_payment(ledger[0].id, at(3, 10)).is_err());
+    assert_eq!(store.customers().unwrap()[0].balance, 30_000);
+    store
+        .pay_debt(chai.id, 30_000, PayMethod::Promptpay, at(3, 11))
+        .unwrap();
+    store.remove_customer(chai.id).unwrap();
+    assert!(store.customers().unwrap().is_empty());
+    assert!(
+        store
+            .create_sale(&cart(&[(p.id, 1)]), owe, 0, 10_000, at(3, 12))
+            .is_err()
+    );
+
+    // ยกเลิกบิลที่จ่ายแล้ว ร้านค้างลูกค้า ต้องกลับมาเห็นในรายชื่อ
+    store.void_sale(first.id, "คืนของ", at(3, 13)).unwrap();
+    assert_eq!(store.customers().unwrap()[0].balance, -10_000);
+    assert_eq!(store.product(p.id).unwrap().stock, 18 * U);
+}
+
+#[test]
+fn credit_needs_a_real_customer() {
+    let (_dir, mut store) = shop();
+    let p = add(&mut store, "ขนม", 100, 500, 5);
+    let sale = store.create_sale(&cart(&[(p.id, 1)]), PayMethod::Credit(99), 0, 500, at(1, 9));
+    assert!(sale.is_err());
+    assert_eq!(store.product(p.id).unwrap().stock, 5 * U);
+    assert!(store.create_customer("  ", "", at(1, 9)).is_err());
+}
+
+fn boxed(size: i64, price: Option<i64>, barcode: Option<&str>) -> Option<Pack> {
+    Some(Pack {
+        unit: "กล่อง".into(),
+        size,
+        price,
+        barcode: barcode.map(Into::into),
+    })
+}
+
+#[test]
+fn boxes_and_pieces_share_one_stock() {
+    let (_dir, mut store) = shop();
+    let water = ProductInput {
+        pack: boxed(12, Some(7_500), Some("BOX1")),
+        barcode: Some("ONE1".into()),
+        ..input("น้ำดื่ม", 0, 700)
+    };
+    let water = store.create_product(water, 0, at(1, 8)).unwrap();
+    // 2 กล่อง กล่องละ 60 บาท = 24 ชิ้น ชิ้นละ 5 บาท
+    let water = store
+        .receive_stock(water.id, 2 * U, 6_000, true, "ร้านส่ง", at(1, 9))
+        .unwrap();
+    assert_eq!((water.stock, water.cost), (24 * U, 500));
+    let history = store.movements(Some(water.id), 1).unwrap();
+    assert_eq!(
+        (history[0].qty, history[0].note.as_str()),
+        (24 * U, "2 กล่อง ร้านส่ง")
+    );
+
+    let line = |pack, n: i64| CartItem {
+        product_id: Some(water.id),
+        pack,
+        qty: n * U,
+        ..Default::default()
+    };
+    let both = Cart {
+        items: vec![line(true, 1), line(false, 3)],
+        discount: 0,
+    };
+    let sale = store
+        .create_sale(&both, PayMethod::Cash, 10_000, 9_600, at(1, 10))
+        .unwrap();
+    assert_eq!(
+        (sale.items[0].unit.as_str(), sale.items[0].price),
+        ("กล่อง", 7_500)
+    );
+    assert_eq!(
+        (sale.items[1].unit.as_str(), sale.items[1].price),
+        ("ชิ้น", 700)
+    );
+    assert_eq!(store.product(water.id).unwrap().stock, 9 * U);
+    let report = store.report("2027-01-01", "2027-01-01").unwrap();
+    assert_eq!((report.cost, report.profit), (7_500, 2_100));
+    assert_eq!(report.top[0].qty, 15 * U);
+
+    // เหลือ 9 ชิ้น ขายทั้งกล่องไม่พอ แต่ยังขายได้ถ้าของจริงมี
+    let more = Cart {
+        items: vec![line(true, 1)],
+        discount: 0,
+    };
+    assert!(store.quote(&more).unwrap().lines[0].short);
+    assert!(!store.quote(&cart(&[(water.id, 9)])).unwrap().lines[0].short);
+
+    // ยกเลิกบิลหลังเปลี่ยนขนาดกล่อง ต้องคืนเท่าที่ตัดไปจริง
+    let resized = ProductInput {
+        pack: boxed(24, Some(14_000), None),
+        ..input("น้ำดื่ม", 500, 700)
+    };
+    store.update_product(water.id, resized).unwrap();
+    store.void_sale(sale.id, "คืนของ", at(1, 11)).unwrap();
+    let after = store.product(water.id).unwrap();
+    assert_eq!((after.stock, after.cost), (24 * U, 500));
+}
+
+#[test]
+fn boxes_reject_wrong_input() {
+    let (_dir, mut store) = shop();
+    let make = |pack| ProductInput {
+        barcode: Some("A1".into()),
+        pack,
+        ..input("ขนม", 100, 500)
+    };
+    for bad in [
+        boxed(1, Some(500), None),
+        boxed(10_001, Some(500), None),
+        boxed(12, Some(0), None),
+        boxed(12, None, Some("B1")),
+        boxed(12, Some(500), Some("A1")),
+    ] {
+        assert!(store.create_product(make(bad), 0, at(1, 8)).is_err());
+    }
+    let same_unit = Some(Pack {
+        unit: " ชิ้น ".into(),
+        ..boxed(12, Some(500), None).unwrap()
+    });
+    assert!(store.create_product(make(same_unit), 0, at(1, 8)).is_err());
+
+    let ok = store
+        .create_product(make(boxed(12, Some(500), Some("B1"))), 0, at(1, 8))
+        .unwrap();
+    // บาร์โค้ดของกล่องใช้ซ้ำกับชิ้นของสินค้าอื่นไม่ได้ และกลับกัน
+    let clash = ProductInput {
+        barcode: Some("B1".into()),
+        ..input("อื่น", 1, 2)
+    };
+    assert!(store.create_product(clash, 0, at(1, 8)).is_err());
+    let clash = ProductInput {
+        pack: boxed(6, Some(500), Some("A1")),
+        ..input("อื่น", 1, 2)
+    };
+    assert!(store.create_product(clash, 0, at(1, 8)).is_err());
+
+    let sell = |pack, qty| Cart {
+        items: vec![CartItem {
+            product_id: Some(ok.id),
+            pack,
+            qty,
+            ..Default::default()
+        }],
+        discount: 0,
+    };
+    assert!(store.quote(&sell(true, 500)).is_err());
+    assert!(store.quote(&sell(true, 1_000_000 * U)).is_err());
+    assert!(
+        store
+            .receive_stock(ok.id, 500, 1, true, "", at(1, 9))
+            .is_err()
+    );
+
+    let receive_only = store
+        .update_product(ok.id, make(boxed(12, None, None)))
+        .unwrap();
+    assert!(store.quote(&sell(true, U)).is_err());
+    assert!(
+        store
+            .receive_stock(receive_only.id, U, 1_200, true, "", at(1, 9))
+            .is_ok()
+    );
+    store.update_product(ok.id, make(None)).unwrap();
+    assert!(
+        store
+            .receive_stock(ok.id, U, 1_200, true, "", at(1, 9))
+            .is_err()
+    );
 }

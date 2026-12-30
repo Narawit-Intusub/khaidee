@@ -27,6 +27,7 @@
   });
 
   const low = $derived(shop.active.filter(isLow).sort((a, b) => a.stock - b.stock));
+  const hasCredit = $derived(!!report && report.credit + report.repaid_cash + report.repaid_promptpay > 0);
   const best = $derived(Math.max(...(report?.top.map((t) => t.amount) ?? []), 1));
 </script>
 
@@ -47,7 +48,12 @@
   {#if error}<p class="mt-4 rounded-lg bg-danger-soft px-4 py-3 text-danger" role="alert">{error}</p>{/if}
 
   {#if report}
-    <div class="panel mt-4 grid grid-cols-[1.5fr_1.2fr_1fr_1fr] divide-x divide-line">
+    <div
+      class={[
+        "panel mt-4 grid divide-x divide-line",
+        hasCredit ? "grid-cols-[1.5fr_1.1fr_0.8fr_1.1fr_1.1fr]" : "grid-cols-[1.5fr_1.2fr_1fr_1fr]",
+      ]}
+    >
       <div class="px-5 py-4">
         <div class="text-sm text-muted">ยอดขาย (บาท)</div>
         <div class="text-5xl leading-tight font-bold">{baht(report.sales)}</div>
@@ -55,8 +61,21 @@
       </div>
       {@render stat("กำไร", baht(report.profit), `ทุน ${baht(report.cost)}`)}
       {@render stat("จำนวนบิล", report.bills.toLocaleString("en-US"), report.voided ? `ยกเลิก ${report.voided} บิล` : "")}
-      {@render stat("เงินสด", baht(report.cash), `พร้อมเพย์ ${baht(report.promptpay)}`)}
+      {@render stat(
+        "เงินสดที่ได้รับ",
+        baht(report.cash + report.repaid_cash),
+        `พร้อมเพย์ ${baht(report.promptpay + report.repaid_promptpay)}`,
+      )}
+      {#if hasCredit}
+        {@render stat("เซ็นไว้", baht(report.credit), `รับชำระคืน ${baht(report.repaid_cash + report.repaid_promptpay)}`)}
+      {/if}
     </div>
+
+    {#if report.no_cost}
+      <p class="mt-3 rounded-lg bg-warn-soft px-4 py-2.5 text-warn">
+        มีของไม่มีบาร์โค้ดที่ใส่ราคาเอง {baht(report.no_cost)} บาท ระบบไม่รู้ต้นทุน กำไรจริงจึงต่ำกว่าที่แสดง
+      </p>
+    {/if}
 
     <section class="panel mt-4 p-5">
       <div class="mb-3 flex items-center justify-between">
@@ -86,7 +105,7 @@
       <section class="panel p-5">
         <h2 class="text-lg font-semibold">ขายดี</h2>
         <p class="mb-3 text-sm text-muted">เรียงตามยอดขาย ก่อนหักส่วนลดท้ายบิล</p>
-        {#each report.top as item (item.product_id)}
+        {#each report.top as item (`${item.product_id} ${item.name}`)}
           <div class="py-1.5">
             <div class="flex justify-between gap-3">
               <span class="truncate">{item.name} <span class="text-sm text-muted">{qty(item.qty)} {item.unit}</span></span>

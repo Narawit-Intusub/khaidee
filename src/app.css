@@ -175,6 +175,15 @@
   .table tbody tr:last-child td {
     @apply border-b-0;
   }
+  .open-price {
+    @apply min-h-10 rounded-lg border border-white/35 bg-white/10 px-2.5 font-semibold whitespace-nowrap text-white max-[1100px]:px-1.5;
+  }
+  .open-price:hover {
+    @apply border-white bg-white/25;
+  }
+  .open-price:focus-visible {
+    outline-color: #fff;
+  }
   /* ตารางบิลอ่านจากระยะไกล จึงมีเส้นแบ่งช่องและแถวเตี้ยกว่าตารางอื่น */
   .bill :is(td, th) {
     @apply border-r border-line px-3 py-1.5;

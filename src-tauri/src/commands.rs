@@ -2,6 +2,7 @@
 
 use crate::AppState;
 use chrono::{Local, NaiveDateTime};
+use pos_core::credit::{Customer, LedgerEntry};
 use pos_core::products::{Product, ProductInput};
 use pos_core::reports::Report;
 use pos_core::sales::{Cart, PayMethod, Quote, Sale};
@@ -57,9 +58,10 @@ pub fn receive_stock(
     product_id: i64,
     qty: i64,
     unit_cost: i64,
+    as_pack: bool,
     note: String,
 ) -> Answer<Product> {
-    answer(store(&state).receive_stock(product_id, qty, unit_cost, &note, now()))
+    answer(store(&state).receive_stock(product_id, qty, unit_cost, as_pack, &note, now()))
 }
 
 #[tauri::command]
@@ -122,6 +124,51 @@ pub fn list_sales(
 #[tauri::command]
 pub fn void_sale(state: State<AppState>, id: i64, reason: String) -> Answer<Sale> {
     answer(store(&state).void_sale(id, &reason, now()))
+}
+
+#[tauri::command]
+pub fn list_customers(state: State<AppState>) -> Answer<Vec<Customer>> {
+    answer(store(&state).customers())
+}
+
+#[tauri::command]
+pub fn create_customer(state: State<AppState>, name: String, phone: String) -> Answer<Customer> {
+    answer(store(&state).create_customer(&name, &phone, now()))
+}
+
+#[tauri::command]
+pub fn update_customer(
+    state: State<AppState>,
+    id: i64,
+    name: String,
+    phone: String,
+) -> Answer<Customer> {
+    answer(store(&state).update_customer(id, &name, &phone))
+}
+
+#[tauri::command]
+pub fn remove_customer(state: State<AppState>, id: i64) -> Answer<()> {
+    answer(store(&state).remove_customer(id))
+}
+
+#[tauri::command]
+pub fn customer_ledger(state: State<AppState>, customer_id: i64) -> Answer<Vec<LedgerEntry>> {
+    answer(store(&state).ledger(customer_id))
+}
+
+#[tauri::command]
+pub fn pay_debt(
+    state: State<AppState>,
+    customer_id: i64,
+    amount: i64,
+    method: PayMethod,
+) -> Answer<Customer> {
+    answer(store(&state).pay_debt(customer_id, amount, method, now()))
+}
+
+#[tauri::command]
+pub fn void_payment(state: State<AppState>, id: i64) -> Answer<()> {
+    answer(store(&state).void_payment(id, now()))
 }
 
 #[tauri::command]

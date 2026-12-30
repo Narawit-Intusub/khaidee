@@ -4,6 +4,7 @@
   import { date } from "./lib/format";
   import { shop, till, type Screen } from "./lib/store.svelte";
   import Bills from "./screens/Bills.svelte";
+  import Debts from "./screens/Debts.svelte";
   import Products from "./screens/Products.svelte";
   import Reports from "./screens/Reports.svelte";
   import Sell from "./screens/Sell.svelte";
@@ -15,6 +16,7 @@
     { id: "products", label: "สินค้า" },
     { id: "stock", label: "สต็อก" },
     { id: "bills", label: "บิล" },
+    { id: "debts", label: "ค้างจ่าย" },
     { id: "reports", label: "สรุปยอดขาย" },
     { id: "settings", label: "ตั้งค่า" },
   ];
@@ -68,6 +70,11 @@
             class="min-w-6 rounded-full bg-col-code px-1.5 text-center text-sm leading-6 text-ink"
             title="สินค้าใกล้หมด {shop.lowCount} รายการ">{shop.lowCount}</span
           >
+        {:else if item.id === "debts" && shop.owingCount > 0}
+          <span
+            class="min-w-6 rounded-full bg-col-code px-1.5 text-center text-sm leading-6 text-ink"
+            title="ยังไม่จ่าย {shop.owingCount} คน">{shop.owingCount}</span
+          >
         {:else if item.id === "sell" && till.lines.length > 0 && shop.screen !== "sell"}
           <span
             class="min-w-6 rounded-full bg-white px-1.5 text-center text-sm leading-6 text-[#0f4a94]"
@@ -84,6 +91,7 @@
       {:else if shop.screen === "products"}<Products />
       {:else if shop.screen === "stock"}<Stock />
       {:else if shop.screen === "bills"}<Bills />
+      {:else if shop.screen === "debts"}<Debts />
       {:else if shop.screen === "reports"}<Reports />
       {:else}<SettingsScreen />{/if}
     {:catch error}

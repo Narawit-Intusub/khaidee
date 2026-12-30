@@ -1,6 +1,6 @@
 use crate::db::{Store, timestamp};
 use crate::error::{Result, invalid};
-use crate::money::{MAX_QTY, check_money, check_qty, check_whole, div_round};
+use crate::money::{MAX_QTY, UNIT, check_money, check_qty, check_whole, div_round, pack_pieces};
 use crate::products::{Product, find};
 use chrono::NaiveDateTime;
 use rusqlite::{Connection, params};
@@ -95,27 +95,34 @@ pub(crate) fn add(
 }
 
 impl Store {
+    /// `as_pack`: จำนวนและทุนที่ส่งมาเป็นต่อแพ็ก ระบบแปลงเป็นชิ้นให้
     pub fn receive_stock(
         &mut self,
         product_id: i64,
         qty: i64,
         unit_cost: i64,
+        as_pack: bool,
         note: &str,
         now: NaiveDateTime,
     ) -> Result<Product> {
         let tx = self.conn.transaction()?;
-        check_qty(qty, find(&tx, product_id)?.fractional)?;
+        let product = find(&tx, product_id)?;
         check_money(unit_cost, "ราคาทุน")?;
-        add(
-            &tx,
-            product_id,
-            qty,
-            unit_cost,
-            "receive",
-            note.trim(),
-            None,
-            now,
-        )?;
+        let mut note = note.trim().to_owned();
+        let (qty, unit_cost) = if as_pack {
+            let Some(pack) = product.pack else {
+                return invalid(format!("ยังไม่ได้ตั้งหน่วยใหญ่ของ \"{}\"", product.name));
+            };
+            let pieces = pack_pieces(qty, pack.size)?;
+            note = format!("{} {} {note}", qty / UNIT, pack.unit)
+                .trim_end()
+                .to_owned();
+            (pieces, div_round(unit_cost, pack.size))
+        } else {
+            check_qty(qty, product.fractional)?;
+            (qty, unit_cost)
+        };
+        add(&tx, product_id, qty, unit_cost, "receive", &note, None, now)?;
         let product = find(&tx, product_id)?;
         tx.commit()?;
         Ok(product)

@@ -15,7 +15,7 @@ pub struct DayTotal {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct TopProduct {
-    pub product_id: i64,
+    pub product_id: Option<i64>,
     pub name: String,
     pub unit: String,
     pub qty: i64,
@@ -30,10 +30,17 @@ pub struct Report {
     pub cost: i64,
     /// ยอดขาย - VAT - ทุน
     pub profit: i64,
+    /// ยอดของรายการที่ใส่ราคาเอง ไม่มีทุนในระบบ กำไรส่วนนี้จึงสูงกว่าจริง
+    pub no_cost: i64,
     pub bills: i64,
     pub voided: i64,
     pub cash: i64,
     pub promptpay: i64,
+    /// ขายแบบเซ็นไว้ในช่วงนี้ นับเป็นยอดขายแล้วแม้ยังไม่ได้เงิน
+    pub credit: i64,
+    /// เงินที่ลูกค้ามาจ่ายหนี้ในช่วงนี้ ไม่นับซ้ำในยอดขาย
+    pub repaid_cash: i64,
+    pub repaid_promptpay: i64,
     pub days: Vec<DayTotal>,
     pub top: Vec<TopProduct>,
 }
@@ -63,7 +70,16 @@ impl Store {
                     COALESCE(SUM(CASE WHEN pay_method = 'cash' THEN total END), 0),
                     COALESCE(SUM(CASE WHEN pay_method = 'promptpay' THEN total END), 0),
                     (SELECT COUNT(*) FROM sales
-                     WHERE day BETWEEN ?1 AND ?2 AND voided_at IS NOT NULL)
+                     WHERE day BETWEEN ?1 AND ?2 AND voided_at IS NOT NULL),
+                    (SELECT COALESCE(SUM(i.line_total), 0)
+                     FROM sale_items i JOIN sales s ON s.id = i.sale_id
+                     WHERE s.day BETWEEN ?1 AND ?2 AND s.voided_at IS NULL
+                       AND i.product_id IS NULL),
+                    COALESCE(SUM(CASE WHEN pay_method = 'credit' THEN total END), 0),
+                    (SELECT COALESCE(SUM(amount), 0) FROM debt_payments
+                     WHERE day BETWEEN ?1 AND ?2 AND voided_at IS NULL AND method = 'cash'),
+                    (SELECT COALESCE(SUM(amount), 0) FROM debt_payments
+                     WHERE day BETWEEN ?1 AND ?2 AND voided_at IS NULL AND method = 'promptpay')
              FROM sales WHERE day BETWEEN ?1 AND ?2 AND voided_at IS NULL",
             params![from, to],
             |r| {
@@ -73,10 +89,14 @@ impl Store {
                     vat,
                     cost,
                     profit: sales - vat - cost,
+                    no_cost: r.get(7)?,
                     bills: r.get(3)?,
                     cash: r.get(4)?,
                     promptpay: r.get(5)?,
                     voided: r.get(6)?,
+                    credit: r.get(8)?,
+                    repaid_cash: r.get(9)?,
+                    repaid_promptpay: r.get(10)?,
                     days: Vec::new(),
                     top: Vec::new(),
                 })
@@ -118,12 +138,14 @@ impl Store {
         report.top = self
             .conn
             .prepare(
-                "SELECT i.product_id, p.name, p.unit, SUM(i.qty), SUM(i.line_total) AS amount
+                "SELECT i.product_id, COALESCE(p.name, i.name) AS name, COALESCE(p.unit, i.unit),
+                        SUM(i.qty * i.pack_size), SUM(i.line_total) AS amount
                  FROM sale_items i
                  JOIN sales s ON s.id = i.sale_id
-                 JOIN products p ON p.id = i.product_id
+                 LEFT JOIN products p ON p.id = i.product_id
                  WHERE s.day BETWEEN ?1 AND ?2 AND s.voided_at IS NULL
-                 GROUP BY i.product_id ORDER BY amount DESC, p.name LIMIT 10",
+                 GROUP BY i.product_id, CASE WHEN i.product_id IS NULL THEN i.name END
+                 ORDER BY amount DESC, name LIMIT 10",
             )?
             .query_map(params![from, to], |r| {
                 Ok(TopProduct {

@@ -4,14 +4,14 @@
   import StockDialog from "../lib/components/StockDialog.svelte";
   import { baht, dateTime, qty } from "../lib/format";
   import { onScan } from "../lib/scanner";
-  import { isLow, shop } from "../lib/store.svelte";
+  import { inPacks, isLow, shop } from "../lib/store.svelte";
 
   const kinds = { receive: "รับเข้า", adjust: "ปรับยอด", sale: "ขาย", void: "ยกเลิกบิล" };
 
   let tab = $state<"levels" | "history">("levels");
   let lowOnly = $state(false);
   let search = $state("");
-  let dialog = $state.raw<{ product: Product; mode: "receive" | "adjust" } | null>(null);
+  let dialog = $state.raw<{ product: Product; mode: "receive" | "adjust"; pack?: boolean } | null>(null);
   let historyOf = $state.raw<Product | null>(null);
   let summary = $state.raw<StockSummary | null>(null);
   let movements = $state.raw<Movement[]>([]);
@@ -19,7 +19,7 @@
   const text = $derived(search.trim().toLowerCase());
   const found = $derived(
     shop.active.filter(
-      (p) => (!lowOnly || isLow(p)) && (p.name.toLowerCase().includes(text) || p.barcode?.includes(text)),
+      (p) => (!lowOnly || isLow(p)) && (p.name.toLowerCase().includes(text) || p.barcode?.includes(text) || p.pack?.barcode?.includes(text)),
     ),
   );
 
@@ -33,8 +33,8 @@
   $effect(() => void load());
   $effect(() =>
     onScan((code) => {
-      const product = shop.byBarcode(code);
-      if (product?.active) dialog = { product, mode: "receive" };
+      const found = shop.byBarcode(code);
+      if (found?.product.active) dialog = { ...found, mode: "receive" };
       else shop.toast(`ไม่พบบาร์โค้ด ${code}`, true);
     }),
   );
@@ -88,6 +88,7 @@
                     {qty(product.stock)}
                     <span class="text-base font-normal text-muted">{product.unit}</span>
                   </span>
+                  {#if inPacks(product)}<span class="block text-sm font-normal text-muted">{inPacks(product)}</span>{/if}
                 </td>
                 <td class="num text-muted">{qty(product.low_stock)}</td>
                 <td class="w-px">

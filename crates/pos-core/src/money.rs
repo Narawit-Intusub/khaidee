@@ -38,6 +38,14 @@ pub fn check_whole(qty: i64, fractional: bool) -> Result<()> {
     Ok(())
 }
 
+/// แปลงจำนวนแพ็กเป็นจำนวนชิ้น แพ็กต้องเป็นจำนวนเต็มเสมอ
+pub fn pack_pieces(packs: i64, size: i64) -> Result<i64> {
+    check_qty(packs, false)?;
+    let pieces = packs * size;
+    check_qty(pieces, true)?;
+    Ok(pieces)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

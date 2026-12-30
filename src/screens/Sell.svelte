@@ -3,7 +3,9 @@
   import { api, type Product } from "../lib/api";
   import { beepBad, beepOk } from "../lib/beep";
   import AmountDialog from "../lib/components/AmountDialog.svelte";
+  import CustomerPicker from "../lib/components/CustomerPicker.svelte";
   import Icon from "../lib/components/Icon.svelte";
+  import OpenItemDialog from "../lib/components/OpenItemDialog.svelte";
   import NumberField from "../lib/components/NumberField.svelte";
   import ProductDialog from "../lib/components/ProductDialog.svelte";
   import QrDialog from "../lib/components/QrDialog.svelte";
@@ -12,6 +14,8 @@
   import { shop, till } from "../lib/store.svelte";
 
   const SHOWN = 60;
+  /** ราคาของไม่มีบาร์โค้ดที่ขายบ่อย เช่น น้ำแข็ง (บาท) */
+  const OPEN_PRICES = [5, 10, 15, 20, 25];
   /** สีประจำแบงก์ ช่วยให้กดถูกโดยไม่ต้องอ่าน */
   const NOTES = [
     { baht: 20, color: "#2f7d3b" },
@@ -20,6 +24,14 @@
     { baht: 500, color: "#6b3f9c" },
     { baht: 1000, color: "#7a5230" },
   ];
+
+  interface Editing {
+    title: string;
+    unit: string;
+    fractional: boolean;
+    current: number | null;
+    apply: (qty: number) => void;
+  }
 
   let entry = $state("");
   let picked = $state(0);
@@ -30,8 +42,10 @@
   let payProblem = $state("");
   let saving = $state(false);
   let adding = $state<string | null>(null);
-  let editing = $state.raw<{ product: Product; current: number | null } | null>(null);
-  let discounting = $state.raw<{ id: number; of: number; current: number } | null>(null);
+  let editing = $state.raw<Editing | null>(null);
+  let pricing = $state(false);
+  let choosing = $state(false);
+  let discounting = $state.raw<{ key: string; of: number; current: number } | null>(null);
   let qr = $state.raw<{ total: number; print: boolean } | null>(null);
   let entryBox: HTMLInputElement;
   let money: HTMLElement;
@@ -45,10 +59,15 @@
     (text === ""
       ? [...shop.active]
       : shop.active
-          .filter((p) => p.name.toLowerCase().includes(text) || p.barcode?.startsWith(text))
+          .filter(
+            (p) =>
+              p.name.toLowerCase().includes(text) || p.barcode?.startsWith(text) || p.pack?.barcode?.startsWith(text),
+          )
           // ชื่อที่ขึ้นต้นตรงกันมาก่อน
           .sort((a, b) => +b.name.toLowerCase().startsWith(text) - +a.name.toLowerCase().startsWith(text))
-    ).slice(0, SHOWN),
+    )
+      .slice(0, SHOWN)
+      .flatMap((product) => (product.pack?.price ? [false, true] : [false]).map((pack) => ({ product, pack }))),
   );
   const products = $derived(new Map(shop.products.map((p) => [p.id, p])));
 
@@ -60,22 +79,39 @@
     if (done) return done.change;
     return till.method === "cash" && till.received !== null && till.quote ? till.received - total : 0;
   });
+  const method = $derived(done?.pay_method ?? till.method);
+  const customer = $derived(shop.customers.find((c) => c.id === (done?.customer_id ?? till.customerId)));
+  /** ยอดค้างของคนนี้เมื่อรวมบิลบนจอ บิลที่บันทึกแล้วอยู่ในยอดค้างอยู่แล้ว */
+  const owed = $derived((customer?.balance ?? 0) + (done ? 0 : total));
   const canQr = $derived(!!shop.settings?.promptpay_id);
 
-  function put(product: Product) {
+  function put(product: Product, pack = false) {
     problem = null;
     payProblem = "";
-    if (times) till.add(product, times);
-    else if (product.fractional) editing = { product, current: null };
+    if (times || pack) till.add(product, times ?? 1000, pack);
+    else if (product.fractional) {
+      const { name: title, unit, fractional } = product;
+      editing = { title, unit, fractional, current: null, apply: (value) => till.add(product, value) };
+    }
     else till.add(product);
     beepOk();
     entry = "";
     browsing = false;
   }
 
+  function putOpen(price: number, name = "") {
+    problem = null;
+    payProblem = "";
+    till.addOpen(price, name, times ?? 1000);
+    beepOk();
+    entry = "";
+    entryBox.focus();
+  }
+
   function scan(code: string) {
-    const product = shop.byBarcode(code);
-    if (product?.active) return put(product);
+    const found = shop.byBarcode(code);
+    const product = found?.product;
+    if (product?.active) return put(product, found?.pack);
     beepBad();
     entry = "";
     problem = product
@@ -86,7 +122,7 @@
   $effect(() => onScan(scan));
   // กลับมาพร้อมยิงหรือพิมพ์ทุกครั้งที่ปิดหน้าต่างย่อย
   $effect(() => {
-    if (!qr && adding === null && !editing && !discounting) void tick().then(() => entryBox?.focus());
+    if (!qr && adding === null && !editing && !discounting && !pricing && !choosing) void tick().then(() => entryBox?.focus());
   });
   $effect(() => {
     picked = 0;
@@ -104,6 +140,10 @@
   }
 
   function focusReceived() {
+    if (till.method === "credit") {
+      if (till.customerId === null) choosing = true;
+      return;
+    }
     money.querySelector<HTMLInputElement>("#received")?.focus();
   }
 
@@ -120,8 +160,8 @@
         if (till.lines.length && entry.trim() === "") focusReceived();
         return;
       }
-      const product = shop.byBarcode(text) ?? matches[picked];
-      if (product?.active) put(product);
+      const found = shop.byBarcode(text) ?? matches[picked];
+      if (found?.product.active) put(found.product, found.pack);
       else if (/^\d{4,}$/.test(text)) scan(text);
       else beepBad();
     }
@@ -175,7 +215,12 @@
       }
       const due = till.quote.total;
       if (till.method === "promptpay") qr = { total: due, print };
-      else if (till.received === null && due > 0) refuse("ใส่เงินที่รับมาก่อน");
+      else if (till.method === "credit") {
+        if (till.customerId === null) {
+          choosing = true;
+          beepBad();
+        } else await commit(due, 0, print);
+      } else if (till.received === null && due > 0) refuse("ใส่เงินที่รับมาก่อน");
       else if ((till.received ?? 0) < due) refuse(`เงินไม่พอ ขาดอีก ${baht(due - (till.received ?? 0))} บาท`);
       else await commit(due, till.received ?? 0, print);
     } catch (error) {
@@ -190,7 +235,8 @@
   }
 
   async function commit(due: number, received: number, print: boolean) {
-    const sale = await api.createSale(till.cart, till.method, received, due);
+    const payment = till.method === "credit" ? { credit: till.customerId! } : till.method;
+    const sale = await api.createSale(till.cart, payment, received, due);
     till.finish(sale);
     beepOk();
     entryBox.focus();
@@ -276,7 +322,7 @@
         class="panel absolute inset-x-0 top-full z-20 mt-1 max-h-[55vh] overflow-y-auto py-1 shadow-xl"
         onpointerdown={(e) => e.preventDefault()}
       >
-        {#each matches as product, index (product.id)}
+        {#each matches as { product, pack }, index (`${product.id}${pack}`)}
           <li {@attach follow(index === picked, 1)}>
             <button
               tabindex="-1"
@@ -284,11 +330,14 @@
                 "flex min-h-11 w-full items-center gap-4 px-5 text-left text-lg",
                 index === picked ? "bg-accent text-on-accent" : "hover:bg-accent-soft",
               ]}
-              onclick={() => put(product)}
+              onclick={() => put(product, pack)}
             >
-              <span class="min-w-0 flex-1 truncate">{product.name}</span>
+              <span class="min-w-0 flex-1 truncate">
+                {product.name}
+                {#if pack}<b>ยก{product.pack!.unit}</b> ({product.pack!.size} {product.unit}){/if}
+              </span>
               <span class="text-base opacity-80">เหลือ {qty(product.stock)} {product.unit}</span>
-              <span class="w-24 text-right font-semibold">{baht(product.price)}</span>
+              <span class="w-24 text-right font-semibold">{baht(pack ? product.pack!.price! : product.price)}</span>
             </button>
           </li>
         {:else}
@@ -341,7 +390,8 @@
           </div>
         {/if}
       </div>
-      <div class="flex flex-1 items-center justify-between gap-3 bg-net px-4 py-2 text-white">
+      <div class="flex flex-1 flex-col justify-between gap-2 bg-net px-4 pt-2 pb-2.5 text-white">
+        <div class="flex items-center justify-between gap-3">
         <div>
           <div class="text-lg font-semibold">สรุปยอดเงิน (บาท)</div>
           {#if vat && vat.vat_mode !== "none"}
@@ -354,20 +404,32 @@
         <output class="text-6xl leading-none font-bold tracking-tight max-[1100px]:text-5xl" aria-label="สรุปยอดเงิน"
           >{baht(total)}</output
         >
+        </div>
+        <div class="flex items-center gap-1.5" role="group" aria-label="ของไม่มีบาร์โค้ด">
+          <span class="mr-auto text-sm leading-tight font-semibold whitespace-nowrap text-white/85">ของไม่มี<br />บาร์โค้ด</span>
+          {#each OPEN_PRICES as price (price)}
+            <button class="open-price" aria-label="เพิ่มของราคา {price} บาท" onclick={() => putOpen(price * 100)}
+              >{price} บาท</button
+            >
+          {/each}
+          <button class="open-price" onclick={() => (pricing = true)}>ราคาอื่น</button>
+        </div>
       </div>
     </div>
 
     <div class="flex flex-col overflow-hidden rounded-xl border border-line bg-panel">
       <div class="flex items-center gap-2 px-3 pt-2">
-        <label for="received" class="mr-auto font-semibold whitespace-nowrap">รับเงินมา (บาท)</label>
+        <label for="received" class={["mr-auto font-semibold whitespace-nowrap", method === "credit" && "text-danger"]}>
+          {method === "credit" ? "ยังไม่จ่าย" : "รับเงินมา (บาท)"}
+        </label>
         <div class="flex overflow-hidden rounded-lg border border-line" role="group" aria-label="วิธีจ่าย">
-          {@render choice("เงินสด", (done?.pay_method ?? till.method) === "cash", () => {
+          {@render choice("เงินสด", method === "cash", () => {
             till.method = "cash";
             void tick().then(focusReceived);
           }, !!done)}
           {@render choice(
             "พร้อมเพย์",
-            (done?.pay_method ?? till.method) === "promptpay",
+            method === "promptpay",
             () => {
               till.method = "promptpay";
               payProblem = "";
@@ -376,10 +438,29 @@
             !!done || !canQr,
             canQr ? "" : "ใส่เบอร์พร้อมเพย์ในหน้าตั้งค่าก่อน",
           )}
+          {@render choice("เซ็นไว้", method === "credit", () => {
+            till.method = "credit";
+            payProblem = "";
+            choosing = true;
+          }, !!done)}
         </div>
       </div>
       <div class="flex flex-col gap-2 px-3 py-2">
-        {#if done}
+        {#if method === "credit"}
+          <button
+            class="field flex min-h-[54px] items-center gap-3 text-left not-disabled:hover:border-accent"
+            disabled={!!done}
+            onclick={() => (choosing = true)}
+          >
+            <span class="text-accent"><Icon name="debts" /></span>
+            {#if customer}
+              <span class="min-w-0 flex-1 truncate text-2xl font-bold">{customer.name}</span>
+              {#if !done}<span class="text-sm whitespace-nowrap text-accent">เปลี่ยนคน</span>{/if}
+            {:else}
+              <span class="text-lg font-semibold text-accent">เลือกว่าใครเซ็น</span>
+            {/if}
+          </button>
+        {:else if done}
           <p class="flex min-h-[54px] items-center justify-end px-3 text-3xl font-bold">{baht(done.received)}</p>
         {:else if till.method === "promptpay"}
           <p class="flex min-h-[54px] items-center justify-center text-muted">กดบันทึกการขายเพื่อแสดง QR</p>
@@ -421,14 +502,21 @@
         </div>
       </div>
       <div class="mt-auto flex min-h-16 items-center justify-between bg-net px-4 py-2 text-white">
-        <span class="text-lg font-semibold">{change < 0 ? "ขาดอีก (บาท)" : "เงินทอน (บาท)"}</span>
-        <output
-          class={[
-            "text-5xl leading-none font-bold tracking-tight max-[1100px]:text-4xl",
-            change < 0 ? "text-[#ffb4a8]" : change > 0 && "text-[#8ff0b5]",
-          ]}
-          aria-label="เงินทอน">{baht(Math.abs(change))}</output
-        >
+        {#if method === "credit"}
+          <span class="text-lg font-semibold">{customer ? "ค้างรวม (บาท)" : "ยอดที่จะเซ็น (บาท)"}</span>
+          <output class="text-5xl leading-none font-bold tracking-tight text-[#ffd27a] max-[1100px]:text-4xl" aria-label="ค้างรวม"
+            >{baht(owed)}</output
+          >
+        {:else}
+          <span class="text-lg font-semibold">{change < 0 ? "ขาดอีก (บาท)" : "เงินทอน (บาท)"}</span>
+          <output
+            class={[
+              "text-5xl leading-none font-bold tracking-tight max-[1100px]:text-4xl",
+              change < 0 ? "text-[#ffb4a8]" : change > 0 && "text-[#8ff0b5]",
+            ]}
+            aria-label="เงินทอน">{baht(Math.abs(change))}</output
+          >
+        {/if}
       </div>
     </div>
   </section>
@@ -448,29 +536,35 @@
         </tr>
       </thead>
       <tbody>
-        {#each till.lines as line (line.product_id)}
-          {const product = $derived(products.get(line.product_id))}
-          {const quoted = $derived(till.quote?.lines.find((l) => l.product_id === line.product_id))}
-          {const active = $derived(line.product_id === till.selected)}
+        {#each till.lines as line (line.key)}
+          {const product = $derived(line.product_id === null ? undefined : products.get(line.product_id))}
+          {const quoted = $derived(till.priced.get(line.key))}
+          {const name = $derived(product?.name ?? (line.name || "สินค้าทั่วไป"))}
+          {const pack = $derived(line.pack ? product?.pack : null)}
+          {const unit = $derived(pack?.unit ?? product?.unit ?? "ชิ้น")}
+          {const fractional = $derived(!line.pack && (product?.fractional ?? false))}
+          {const active = $derived(line.key === till.selected)}
           {const tint = (color: string) => (active ? "" : color)}
-          {#if product}
             <!-- เลือกแถวด้วยคีย์บอร์ดได้จากปุ่มลูกศร -->
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
             <tr
               class={["scroll-mt-12", active && "bg-accent text-on-accent"]}
               aria-current={active ? "true" : undefined}
               onclick={() => {
-                till.selected = product.id;
+                till.selected = line.key;
                 entryBox.focus();
               }}
               {@attach follow(active, line.qty)}
             >
-              <td class={["whitespace-nowrap", tint("bg-col-code")]}>{product.barcode ?? "-"}</td>
+              <td class={["whitespace-nowrap", tint("bg-col-code")]}>{(line.pack ? pack?.barcode : product?.barcode) ?? "-"}</td>
               <td>
-                <span class="text-lg font-semibold">{product.name}</span>
-                {#if quoted?.short}
+                <span class="text-lg font-semibold">{name}</span>
+                {#if pack && product}
+                  <span class="ml-1 opacity-80">({qty(line.qty * pack.size)} {product.unit})</span>
+                {/if}
+                {#if quoted?.short && product}
                   <span class={["ml-2 inline-flex items-center gap-1 text-sm", tint("text-warn")]}>
-                    <Icon name="warning" size={16} />ในระบบเหลือ {qty(product.stock)}
+                    <Icon name="warning" size={16} />ในระบบเหลือ {qty(product.stock)} {product.unit}
                   </span>
                 {/if}
               </td>
@@ -478,10 +572,10 @@
                 <button
                   class="min-h-9 rounded-md px-2 underline decoration-dotted underline-offset-4"
                   title="ใส่ส่วนลดรายการนี้"
-                  aria-label="ส่วนลด {product.name}"
+                  aria-label="ส่วนลด {name}"
                   onclick={() =>
                     (discounting = {
-                      id: product.id,
+                      key: line.key,
                       of: (quoted?.total ?? 0) + (quoted?.discount ?? 0),
                       current: line.discount,
                     })}>{line.discount ? baht(line.discount) : "-"}</button
@@ -489,33 +583,48 @@
               </td>
               <td class={tint("bg-col-qty")}>
                 <div class="flex items-center justify-center">
-                  {#if !product.fractional}
+                  {#if !fractional}
                     <button
                       class="grid size-9 place-items-center rounded-md hover:bg-black/10"
-                      aria-label="ลดจำนวน {product.name}"
-                      onclick={() => till.setQty(product.id, line.qty - 1000)}><Icon name="minus" size={17} /></button
+                      aria-label="ลดจำนวน {name}"
+                      onclick={() => till.setQty(line.key, line.qty - 1000)}><Icon name="minus" size={17} /></button
                     >
                   {/if}
                   <button
                     class="min-h-9 min-w-10 rounded-md px-1 text-xl font-bold underline decoration-dotted decoration-1 underline-offset-4"
                     title="แก้จำนวน"
-                    aria-label="จำนวน {product.name} {qty(line.qty)}"
-                    onclick={() => (editing = { product, current: line.qty })}>{qty(line.qty)}</button
+                    aria-label="จำนวน {name} {qty(line.qty)}"
+                    onclick={() => (editing = {
+                        title: name,
+                        unit,
+                        fractional,
+                        current: line.qty,
+                        apply: (value) => till.setQty(line.key, value),
+                      })}>{qty(line.qty)}</button
                   >
-                  {#if !product.fractional}
+                  {#if !fractional}
                     <button
                       class="grid size-9 place-items-center rounded-md hover:bg-black/10"
-                      aria-label="เพิ่มจำนวน {product.name}"
-                      onclick={() => till.setQty(product.id, line.qty + 1000)}><Icon name="plus" size={17} /></button
+                      aria-label="เพิ่มจำนวน {name}"
+                      onclick={() => till.setQty(line.key, line.qty + 1000)}><Icon name="plus" size={17} /></button
                     >
                   {/if}
                 </div>
               </td>
-              <td class="whitespace-nowrap">{product.unit}</td>
-              <td class={["num", tint("bg-col-price")]}>{baht(product.price)}</td>
+              <td class="whitespace-nowrap">
+                {#if product?.pack?.price}
+                  {const other = $derived(line.pack ? product.unit : product.pack.unit)}
+                  <button
+                    class="min-h-9 rounded-md px-1 underline decoration-dotted underline-offset-4"
+                    title="เปลี่ยนเป็นขายเป็น{other}"
+                    aria-label="หน่วย {name} {unit} เปลี่ยนเป็น{other}"
+                    onclick={() => till.switchPack(line.key)}>{unit}</button
+                  >
+                {:else}{unit}{/if}
+              </td>
+              <td class={["num", tint("bg-col-price")]}>{baht(pack?.price ?? product?.price ?? line.price)}</td>
               <td class={["num text-xl font-bold", tint("bg-col-sum")]}>{quoted ? baht(quoted.total) : ""}</td>
             </tr>
-          {/if}
         {/each}
       </tbody>
     </table>
@@ -523,7 +632,9 @@
       <div class="flex flex-col items-center px-4 py-8 text-center">
         {#if done}
           <p class="text-2xl font-semibold">บันทึกบิล {done.receipt_no} แล้ว</p>
-          <p class="mt-1 text-muted">ยิงของลูกค้าคนถัดไปได้เลย</p>
+          <p class="mt-1 text-muted">
+            {done.customer_name ? `เซ็นไว้ชื่อ ${done.customer_name} ดูได้ที่เมนูค้างจ่าย` : "ยิงของลูกค้าคนถัดไปได้เลย"}
+          </p>
           <button
             class="btn mt-3"
             onclick={() => {
@@ -547,20 +658,26 @@
 {#if adding !== null}
   <ProductDialog barcode={adding} onsaved={put} onclose={() => (adding = null)} />
 {/if}
+{#if choosing}
+  <CustomerPicker onpick={(c) => (till.customerId = c.id)} onclose={() => (choosing = false)} />
+{/if}
+{#if pricing}
+  <OpenItemDialog onconfirm={putOpen} onclose={() => (pricing = false)} />
+{/if}
 {#if editing}
-  {const { product, current } = $derived(editing)}
+  {const { title, unit, fractional, current, apply } = $derived(editing)}
   <AmountDialog
-    title={product.name}
-    label={product.fractional ? "ชั่งได้" : "จำนวน"}
-    suffix={product.unit}
+    {title}
+    label={fractional ? "ชั่งได้" : "จำนวน"}
+    suffix={unit}
     digits={3}
     initial={current}
-    onconfirm={(value) => (current === null ? till.add(product, value) : till.setQty(product.id, value))}
+    onconfirm={apply}
     onclose={() => (editing = null)}
   />
 {/if}
 {#if discounting}
-  {const { id, of, current } = $derived(discounting)}
+  {const { key, of, current } = $derived(discounting)}
   <AmountDialog
     title="ส่วนลดรายการนี้"
     label="ลดให้"
@@ -569,7 +686,7 @@
     initial={current || null}
     percentOf={of}
     allowZero
-    onconfirm={(value) => till.setLineDiscount(id, value)}
+    onconfirm={(value) => till.setLineDiscount(key, value)}
     onclose={() => (discounting = null)}
   />
 {/if}

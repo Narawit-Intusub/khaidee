@@ -9,6 +9,9 @@
 
   const reasons = ["กดผิด", "ลูกค้าคืนของ", "ลูกค้าเปลี่ยนใจ"];
 
+  const paidWith = (sale: Sale) =>
+    ({ cash: "เงินสด", promptpay: "พร้อมเพย์", credit: `เซ็นไว้ (${sale.customer_name})` })[sale.pay_method];
+
   let from = $state(isoDay());
   let to = $state(isoDay());
   let search = $state("");
@@ -80,7 +83,7 @@
                 </td>
                 <td class="whitespace-nowrap text-muted">{date(sale.created_at)}</td>
                 <td class="text-muted">{time(sale.created_at)}</td>
-                <td>{sale.voided_at ? "ยกเลิกแล้ว" : sale.pay_method === "cash" ? "เงินสด" : "พร้อมเพย์"}</td>
+                <td>{sale.voided_at ? "ยกเลิกแล้ว" : paidWith(sale)}</td>
                 <td
                   class={["num font-semibold", sale.voided_at && "text-muted line-through"]}>{baht(sale.total)}</td>
               </tr>
@@ -129,6 +132,7 @@
     <form onsubmit={confirmVoid}>
       <p>
         ยอด {baht(selected.total)} บาทจะไม่นับเป็นยอดขาย และสินค้าในบิลจะกลับเข้าสต็อก ยกเลิกแล้วย้อนกลับไม่ได้
+        {#if selected.customer_name}ยอดค้างของ {selected.customer_name} จะลดลงเท่ากัน{/if}
       </p>
       <label class="label mt-4" for="reason">เหตุผล</label>
       <input id="reason" class="field" bind:value={reason} data-autofocus autocomplete="off" />

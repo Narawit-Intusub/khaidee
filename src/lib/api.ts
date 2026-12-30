@@ -3,7 +3,19 @@ import { invoke } from "@tauri-apps/api/core";
 // เงินทุกช่องเป็นสตางค์ จำนวนสินค้าทุกช่องเป็น 1/1000 หน่วย ให้ตรงกับฝั่ง Rust
 
 export type VatMode = "none" | "included" | "excluded";
-export type PayMethod = "cash" | "promptpay";
+export type PayMethod = "cash" | "promptpay" | "credit";
+/** วิธีจ่ายที่ส่งไปบันทึก แบบเซ็นไว้ต้องบอกด้วยว่าใคร */
+export type Payment = "cash" | "promptpay" | { credit: number };
+
+/** หน่วยใหญ่ของสินค้า เช่น กล่องละ 12 ชิ้น */
+export interface Pack {
+  unit: string;
+  /** จำนวนชิ้นเต็มใน 1 กล่อง */
+  size: number;
+  /** null = รับเข้าเป็นกล่องได้ แต่ไม่ขายยกกล่อง */
+  price: number | null;
+  barcode: string | null;
+}
 
 export interface Product {
   id: number;
@@ -17,6 +29,7 @@ export interface Product {
   low_stock: number;
   fractional: boolean;
   active: boolean;
+  pack: Pack | null;
 }
 
 export type ProductInput = Omit<Product, "id" | "stock" | "active">;
@@ -41,12 +54,13 @@ export interface StockSummary {
 }
 
 export interface Cart {
-  items: { product_id: number; qty: number; discount: number }[];
+  /** product_id ว่าง = ของไม่มีบาร์โค้ดที่ใส่ราคาเอง ใช้ name กับ price */
+  items: { product_id: number | null; pack?: boolean; name?: string; price?: number; qty: number; discount: number }[];
   discount: number;
 }
 
 export interface QuoteLine {
-  product_id: number;
+  product_id: number | null;
   name: string;
   unit: string;
   qty: number;
@@ -79,8 +93,10 @@ export interface Sale {
   change: number;
   voided_at: string | null;
   void_reason: string | null;
+  customer_id: number | null;
+  customer_name: string | null;
   items: {
-    product_id: number;
+    product_id: number | null;
     name: string;
     unit: string;
     qty: number;
@@ -88,6 +104,27 @@ export interface Sale {
     discount: number;
     line_total: number;
   }[];
+}
+
+export interface Customer {
+  id: number;
+  name: string;
+  phone: string;
+  active: boolean;
+  /** ติดลบ = ร้านต้องคืนลูกค้า */
+  balance: number;
+  last_sale_at: string | null;
+}
+
+export interface LedgerEntry {
+  kind: "sale" | "payment";
+  id: number;
+  created_at: string;
+  receipt_no: string | null;
+  method: "cash" | "promptpay" | null;
+  amount: number;
+  /** ส่วนของบิลที่ยังไม่จ่าย */
+  due: number;
 }
 
 export interface DayTotal {
@@ -102,12 +139,17 @@ export interface Report {
   vat: number;
   cost: number;
   profit: number;
+  /** ยอดของรายการที่ใส่ราคาเอง ไม่มีทุนในระบบ */
+  no_cost: number;
   bills: number;
   voided: number;
   cash: number;
   promptpay: number;
+  credit: number;
+  repaid_cash: number;
+  repaid_promptpay: number;
   days: DayTotal[];
-  top: { product_id: number; name: string; unit: string; qty: number; amount: number }[];
+  top: { product_id: number | null; name: string; unit: string; qty: number; amount: number }[];
 }
 
 export interface Settings {
@@ -136,19 +178,29 @@ export const api = {
     invoke<Product>("update_product", { id, input }),
   setProductActive: (id: number, active: boolean) =>
     invoke<Product>("set_product_active", { id, active }),
-  receiveStock: (productId: number, qty: number, unitCost: number, note: string) =>
-    invoke<Product>("receive_stock", { productId, qty, unitCost, note }),
+  /** asPack: จำนวนและทุนเป็นต่อกล่อง */
+  receiveStock: (productId: number, qty: number, unitCost: number, asPack: boolean, note: string) =>
+    invoke<Product>("receive_stock", { productId, qty, unitCost, asPack, note }),
   adjustStock: (productId: number, counted: number, reason: string) =>
     invoke<Product>("adjust_stock", { productId, counted, reason }),
   movements: (productId: number | null) => invoke<Movement[]>("list_movements", { productId }),
   stockSummary: () => invoke<StockSummary>("stock_summary"),
   quote: (cart: Cart) => invoke<Quote>("quote", { cart }),
-  createSale: (cart: Cart, method: PayMethod, received: number, expectedTotal: number) =>
+  createSale: (cart: Cart, method: Payment, received: number, expectedTotal: number) =>
     invoke<Sale>("create_sale", { cart, method, received, expectedTotal }),
   sale: (id: number) => invoke<Sale>("get_sale", { id }),
   sales: (from: string, to: string, search: string) =>
     invoke<Sale[]>("list_sales", { from, to, search }),
   voidSale: (id: number, reason: string) => invoke<Sale>("void_sale", { id, reason }),
+  customers: () => invoke<Customer[]>("list_customers"),
+  createCustomer: (name: string, phone: string) => invoke<Customer>("create_customer", { name, phone }),
+  updateCustomer: (id: number, name: string, phone: string) =>
+    invoke<Customer>("update_customer", { id, name, phone }),
+  removeCustomer: (id: number) => invoke<void>("remove_customer", { id }),
+  ledger: (customerId: number) => invoke<LedgerEntry[]>("customer_ledger", { customerId }),
+  payDebt: (customerId: number, amount: number, method: "cash" | "promptpay") =>
+    invoke<Customer>("pay_debt", { customerId, amount, method }),
+  voidPayment: (id: number) => invoke<void>("void_payment", { id }),
   report: (from: string, to: string) => invoke<Report>("report", { from, to }),
   promptpayQr: (id: string, amount: number) => invoke<string>("promptpay_qr", { id, amount }),
   settings: () => invoke<Settings>("get_settings"),

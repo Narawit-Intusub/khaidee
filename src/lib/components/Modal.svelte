@@ -36,7 +36,7 @@
     onclose();
   }}
   style:width
-  class="m-auto max-h-[92vh] max-w-[94vw] rounded-2xl border border-line bg-panel p-0 text-ink shadow-2xl backdrop:bg-black/45"
+  class="m-auto max-h-[92vh] scroll-pb-32 max-w-[94vw] rounded-2xl border border-line bg-panel p-0 text-ink shadow-2xl backdrop:bg-black/45"
 >
   <header class="flex items-center justify-between gap-4 pt-4 pr-3 pl-6">
     <h2 class="text-xl font-semibold">{title}</h2>

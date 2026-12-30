@@ -4,7 +4,7 @@
   import ProductDialog from "../lib/components/ProductDialog.svelte";
   import { baht, qty } from "../lib/format";
   import { onScan } from "../lib/scanner";
-  import { isLow, shop } from "../lib/store.svelte";
+  import { inPacks, isLow, shop } from "../lib/store.svelte";
 
   let search = $state("");
   let showInactive = $state(false);
@@ -18,11 +18,12 @@
         p.active !== showInactive &&
         (p.name.toLowerCase().includes(text) ||
           p.barcode?.includes(text) ||
+          p.pack?.barcode?.includes(text) ||
           p.category?.toLowerCase().includes(text)),
     ),
   );
 
-  $effect(() => onScan((code) => (editing = { product: shop.byBarcode(code) ?? null, barcode: code })));
+  $effect(() => onScan((code) => (editing = { product: shop.byBarcode(code)?.product ?? null, barcode: code })));
 </script>
 
 <div class="flex h-full flex-col gap-4 p-5">
@@ -59,8 +60,16 @@
               <td class="whitespace-nowrap text-muted">{product.category ?? ""}</td>
               <td class="text-muted">{product.barcode ?? ""}</td>
               <td class="num text-muted">{baht(product.cost)}</td>
-              <td class="num font-semibold">{baht(product.price)}</td>
-              <td class={["num", isLow(product) && "text-warn"]}>{qty(product.stock)} {product.unit}</td>
+              <td class="num font-semibold">
+                {baht(product.price)}
+                {#if product.pack?.price}
+                  <span class="block text-sm font-normal text-muted">{product.pack.unit}ละ {baht(product.pack.price)}</span>
+                {/if}
+              </td>
+              <td class={["num", isLow(product) && "text-warn"]}>
+                {qty(product.stock)} {product.unit}
+                {#if inPacks(product)}<span class="block text-sm text-muted">{inPacks(product)}</span>{/if}
+              </td>
               <td class="w-px py-1!">
                 <button class="btn-icon" aria-label="แก้ไข {product.name}"><Icon name="edit" size={19} /></button>
               </td>
